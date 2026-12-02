@@ -21,7 +21,9 @@ const { toasts, dismiss } = useToast();
       role="status"
       :aria-live="item.kind === 'error' ? 'assertive' : 'polite'"
     >
-      <p class="fleet-toast-msg">{{ item.message }}</p>
+      <p class="fleet-toast-msg">
+        {{ item.message }}
+      </p>
       <button
         type="button"
         class="fleet-toast-dismiss"

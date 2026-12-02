@@ -314,7 +314,7 @@ onMounted(async () => {
               class="fleet-decl-control"
               type="text"
               :disabled="busy"
-              :placeholder="tx("vue.websearch.gatewayPh")"
+              :placeholder="tx('vue.websearch.gatewayPh')"
             >
           </label>
           <label class="fleet-decl-field">
