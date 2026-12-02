@@ -12,8 +12,20 @@ import (
 
 const maxHookBodyBytes = 1 << 20 // 1 MiB
 
+// deprecatedHookExtensionIDs maps legacy hook path ids to the active package id.
+var deprecatedHookExtensionIDs = map[string]string{
+	"org.fleet.nzbbridge": "org.fleet.nzb2torrent",
+}
+
+func resolveHookExtensionID(id string) string {
+	if canon, ok := deprecatedHookExtensionIDs[strings.TrimSpace(id)]; ok {
+		return canon
+	}
+	return strings.TrimSpace(id)
+}
+
 func (s *Server) handleExtensionHook(w http.ResponseWriter, r *http.Request) {
-	id := strings.TrimSpace(r.PathValue("id"))
+	id := resolveHookExtensionID(r.PathValue("id"))
 	if id == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id required"})
 		return

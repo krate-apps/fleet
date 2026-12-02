@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "extensionId": "org.fleet.ddl2torrent",
+  "pages": [
+    {
+      "id": "ddl2torrent",
+      "title": "pages.ddl2torrent.title",
+      "route": "/ext/org.fleet.ddl2torrent/ddl2torrent"
+    }
+  ],
+  "actions": [
+    {
+      "id": "rotate-token",
+      "label": "actions.rotate-token.label",
+      "target": "global"
+    },
+    {
+      "id": "list-journal",
+      "label": "actions.list-journal.label",
+      "target": "global"
+    },
+    {
+      "id": "clear-journal",
+      "label": "actions.clear-journal.label",
+      "target": "global",
+      "danger": true
+    }
+  ],
+  "panels": [
+    {
+      "id": "ddl2torrent",
+      "title": "panels.ddl2torrent.title",
+      "placement": "settings"
+    }
+  ],
+  "forms": [
+    {
+      "id": "ddl2torrent-settings",
+      "title": "forms.ddl2torrent-settings.title",
+      "fields": [
+        {
+          "name": "enabled",
+          "label": "forms.ddl2torrent-settings.fields.enabled.label",
+          "kind": "boolean",
+          "help": "forms.ddl2torrent-settings.fields.enabled.help"
+        },
+        {
+          "name": "webhookToken",
+          "label": "forms.ddl2torrent-settings.fields.webhookToken.label",
+          "kind": "text",
+          "placeholder": "forms.ddl2torrent-settings.fields.webhookToken.placeholder",
+          "help": "forms.ddl2torrent-settings.fields.webhookToken.help",
+          "advanced": true
+        },
+        {
+          "name": "hookPath",
+          "label": "forms.ddl2torrent-settings.fields.hookPath.label",
+          "kind": "text",
+          "placeholder": "forms.ddl2torrent-settings.fields.hookPath.placeholder",
+          "help": "forms.ddl2torrent-settings.fields.hookPath.help",
+          "advanced": true
+        },
+        {
+          "name": "hookAuthHint",
+          "label": "forms.ddl2torrent-settings.fields.hookAuthHint.label",
+          "kind": "text",
+          "advanced": true
+        },
+        {
+          "name": "announceText",
+          "label": "forms.ddl2torrent-settings.fields.announceText.label",
+          "kind": "textarea",
+          "help": "forms.ddl2torrent-settings.fields.announceText.help",
+          "rows": 4
+        },
+        {
+          "name": "pieceLength",
+          "label": "forms.ddl2torrent-settings.fields.pieceLength.label",
+          "kind": "number",
+          "advanced": true
+        },
+        {
+          "name": "private",
+          "label": "forms.ddl2torrent-settings.fields.private.label",
+          "kind": "boolean",
+          "advanced": true
+        },
+        {
+          "name": "categoryMapsText",
+          "label": "forms.ddl2torrent-settings.fields.categoryMapsText.label",
+          "kind": "textarea",
+          "help": "forms.ddl2torrent-settings.fields.categoryMapsText.help",
+          "rows": 6,
+          "advanced": true
+        },
+        {
+          "name": "label",
+          "label": "forms.ddl2torrent-settings.fields.label.label",
+          "kind": "text",
+          "advanced": true
+        },
+        {
+          "name": "gatewayId",
+          "label": "forms.ddl2torrent-settings.fields.gatewayId.label",
+          "kind": "text",
+          "help": "forms.ddl2torrent-settings.fields.gatewayId.help",
+          "placeholder": "forms.ddl2torrent-settings.fields.gatewayId.placeholder",
+          "advanced": true
+        },
+        {
+          "name": "startOnAdd",
+          "label": "forms.ddl2torrent-settings.fields.startOnAdd.label",
+          "kind": "boolean",
+          "advanced": true
+        },
+        {
+          "name": "dryRun",
+          "label": "forms.ddl2torrent-settings.fields.dryRun.label",
+          "kind": "boolean",
+          "advanced": true
+        }
+      ],
+      "loadMethod": "ext.ddl2torrent.getSettings",
+      "submitMethod": "ext.ddl2torrent.saveSettings",
+      "description": "forms.ddl2torrent-settings.description"
+    }
+  ]
+}

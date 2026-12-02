@@ -22,6 +22,18 @@ func TestHookIngestMethod(t *testing.T) {
 	if got := hookIngestMethod("org.fleet.servarrbridge"); got != "ext.servarrbridge.ingest" {
 		t.Fatalf("got %q", got)
 	}
+	if got := hookIngestMethod("org.fleet.nzb2torrent"); got != "ext.nzb2torrent.ingest" {
+		t.Fatalf("nzb2torrent ingest=%q", got)
+	}
+}
+
+func TestResolveHookExtensionID(t *testing.T) {
+	if got := resolveHookExtensionID("org.fleet.nzbbridge"); got != "org.fleet.nzb2torrent" {
+		t.Fatalf("alias=%q", got)
+	}
+	if got := resolveHookExtensionID("org.fleet.servarrbridge"); got != "org.fleet.servarrbridge" {
+		t.Fatalf("passthrough=%q", got)
+	}
 }
 
 func TestTokenMatches(t *testing.T) {

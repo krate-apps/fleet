@@ -1,0 +1,25 @@
+schema: 1
+id: org.fleet.ddl2torrent
+name: DDL to Torrent
+description: Conversion bridge only — turn direct-download client completions into torrents and enqueue them via Fleet intake (webhook → mktorrent → intake).
+version: 1.0.0
+api: ">=1.0.0 <2.0.0"
+engines:
+  - rtorrent
+capabilities:
+  - storage.read
+  - storage.write
+  - torrents.add
+  - torrents.read
+  - torrents.actions
+  - jobs.read
+  - jobs.schedule
+  - tools.mktorrent
+  - files.read
+frontend:
+  type: declarative
+  entry: ui/extension.json
+backend:
+  type: process
+  executable: bin/ddl2torrent-worker
+  protocol: jsonrpc-2

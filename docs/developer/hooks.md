@@ -18,6 +18,9 @@ Examples:
 | Extension ID | Worker method |
 | --- | --- |
 | `org.fleet.servarrbridge` | `ext.servarrbridge.ingest` |
-| `org.fleet.nzbbridge` | `ext.nzbbridge.ingest` |
+| `org.fleet.nzb2torrent` | `ext.nzb2torrent.ingest` |
+| `org.fleet.ddl2torrent` | `ext.ddl2torrent.ingest` |
 
-Workers enqueue via `fleet.intake.add` when they need the default client. NZB Bridge also uses host `fleet.tools.mktorrent` (capability `tools.mktorrent`) before intake.
+`POST /api/v1/hooks/org.fleet.nzbbridge` still resolves to `org.fleet.nzb2torrent` for one release cycle.
+
+Workers enqueue via `fleet.intake.add` when they need the default client. NZB and DDL conversion bridges also use host `fleet.tools.mktorrent` (capability `tools.mktorrent`) before intake.
