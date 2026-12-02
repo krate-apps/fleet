@@ -55,6 +55,10 @@ Declarative UI contributions are the default: columns, actions, pages, panels, a
 | `loadMethod` | RPC on Configure mount; matching keys prefill |
 | `submitMethod` | RPC for Apply; Fleet sends field values |
 
+### Language packs
+
+Declarative UI contributions use **schema 2**: string fields shown to users are **i18n keys**, not literals. Fleet loads `ui/i18n/*.json` into the extension record (`i18n` on `GET /api/v1/extensions`). The web shell resolves via `useExtensionI18n` / `tExt(extensionId, key)` with fallback `locale → en → key`. Official packages must ship matching `en` and `fr` key sets. Extra first-party Vue copy uses `vue.*` keys in the same packs (not the global shell `messages.ts`).
+
 ### Official first-party Vue
 
 A small allowlist of **official** extensions may ship Configure UX as Vue components **bundled in the Fleet `web/` tree** (compiled into the embedded UI):

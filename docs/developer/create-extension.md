@@ -7,7 +7,9 @@ Start from [`fleet-template-ext`](https://github.com/krate-apps/fleet-template-e
 ```text
 my-ext/
   fleet.ext.yaml          # manifest
-  ui/extension.json       # declarative UI (optional)
+  ui/extension.json       # declarative UI (optional; schema 2 keys only)
+  ui/i18n/en.json         # required when UI is declared
+  ui/i18n/fr.json         # required for official org.fleet.* packages (key parity with en)
   bin/my-worker           # JSON-RPC worker over stdin/stdout (optional)
   cmd/…                   # Go sources
   scripts/pack.sh         # release archive helper (from template)
@@ -32,6 +34,15 @@ Minimal template worker answers lifecycle methods and a sample `ext.template.get
 ## Declarative UI
 
 Prefer `loadMethod` / `submitMethod` for settings forms ([ui-contribution.schema.json](schemas/ui-contribution.schema.json)). Action-only forms keep custom handlers. See [SDK → Declarative UI](sdk.md#declarative-ui-frontend).
+
+### Language packs
+
+`ui/extension.json` (schema **2**) stores **message keys** for `title` / `label` / `help` / `placeholder` / `description` / `submitLabel` — never user-facing copy. Texts live in flat JSON maps:
+
+- `ui/i18n/en.json` — required whenever a UI contribution is present
+- `ui/i18n/fr.json` — required for official packages, with the same keys as `en`
+
+Key convention (relative to the package): `pages.<id>.title`, `actions.<id>.label`, `forms.<id>.fields.<name>.label`, plus `vue.*` for first-party Configure screens bundled in Fleet `web/`. The shell resolves `locale → en → key`. Official README **Configuration** blocks are generated from `extension.json` with labels resolved through `en.json` (`make docs-config`).
 
 ## README configuration section
 
