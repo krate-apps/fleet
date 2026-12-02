@@ -893,7 +893,17 @@ export function fetchSystemStatus(path?: string) {
   );
 }
 
-export type GatewayKind = "rtorrent" | "deluge" | "transmission" | "qbittorrent";
+export type GatewayKind =
+  | "rtorrent"
+  | "deluge"
+  | "transmission"
+  | "qbittorrent"
+  | "nzbget"
+  | "sabnzbd"
+  | "jdownloader"
+  | "pyload";
+
+export type GatewayFamily = "torrent" | "nzb" | "hoster";
 
 export type GatewayCapabilities = {
   list?: boolean;
@@ -913,6 +923,7 @@ export type GatewayCapabilities = {
 export type GatewayClient = {
   id: string;
   kind: GatewayKind;
+  family?: GatewayFamily;
   name: string;
   url: string;
   username: string;
@@ -924,6 +935,19 @@ export type GatewayClient = {
   createdAt: string;
   updatedAt: string;
   capabilities?: GatewayCapabilities;
+};
+
+export type NativeQueueItem = {
+  id: string;
+  name: string;
+  status: string;
+  progress: number;
+  size: number;
+  downloaded: number;
+  speed: number;
+  eta: number;
+  clientId?: string;
+  clientKind?: string;
 };
 
 export type GatewayProbeResult = {
@@ -1015,4 +1039,18 @@ export function probeGatewayDraft(payload: {
   password?: string;
 }) {
   return postJSON<GatewayProbeResult>("/api/v1/gateways/probe", payload);
+}
+
+export function fetchDownloadQueues(family: "nzb" | "hoster") {
+  return getJSON<{ items: NativeQueueItem[]; problems?: string[] }>(
+    `/api/v1/download-queues?family=${encodeURIComponent(family)}`,
+  );
+}
+
+export function controlDownloadQueue(payload: {
+  clientId: string;
+  action: string;
+  ids: string[];
+}) {
+  return postJSON<{ ok: boolean }>("/api/v1/download-queues/control", payload);
 }

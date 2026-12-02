@@ -144,6 +144,9 @@ func (e *Engine) pollGateways(ctx context.Context) gatewayPollResult {
 		if !gw.Enabled {
 			continue
 		}
+		if !gateways.IsTorrentKind(gw.Kind) {
+			continue
+		}
 		// Primary engine already covers local rTorrent; skip duplicate registered rTorrent.
 		if gw.Kind == gateways.KindRTorrent && e.client != nil {
 			continue

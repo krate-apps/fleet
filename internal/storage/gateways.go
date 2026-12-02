@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/krate-apps/fleet/internal/gateways"
@@ -97,9 +98,29 @@ func (s *Store) GetGatewayClient(id string) (GatewayClient, error) {
 	return c, nil
 }
 
-// GetDefaultGatewayClient returns the configured default intake client, if any.
+// GetDefaultGatewayClient returns the default torrent-family client for intake, if any.
 func (s *Store) GetDefaultGatewayClient() (GatewayClient, bool, error) {
-	row := s.db.QueryRow(`SELECT ` + gatewaySelectCols + ` FROM gateway_clients WHERE is_default = 1 LIMIT 1`)
+	return s.GetDefaultGatewayClientForFamily(string(gateways.FamilyTorrent))
+}
+
+// GetDefaultGatewayClientForFamily returns the default client in a family, if any.
+func (s *Store) GetDefaultGatewayClientForFamily(family string) (GatewayClient, bool, error) {
+	f, ok := gateways.FamilyFromQuery(family)
+	if !ok {
+		return GatewayClient{}, false, fmt.Errorf("unknown gateway family %q", family)
+	}
+	kinds := gateways.KindsInFamily(f)
+	if len(kinds) == 0 {
+		return GatewayClient{}, false, nil
+	}
+	placeholders := strings.Repeat("?,", len(kinds))
+	placeholders = placeholders[:len(placeholders)-1]
+	args := make([]any, len(kinds))
+	for i, k := range kinds {
+		args[i] = k
+	}
+	q := fmt.Sprintf(`SELECT `+gatewaySelectCols+` FROM gateway_clients WHERE is_default = 1 AND kind IN (%s) LIMIT 1`, placeholders)
+	row := s.db.QueryRow(q, args...)
 	c, err := s.scanGatewayClient(row, true)
 	if err == sql.ErrNoRows {
 		return GatewayClient{}, false, nil
@@ -113,7 +134,8 @@ func (s *Store) GetDefaultGatewayClient() (GatewayClient, bool, error) {
 
 // SetDefaultGatewayClient marks id as the sole default intake client.
 func (s *Store) SetDefaultGatewayClient(id string) error {
-	if _, err := s.GetGatewayClient(id); err != nil {
+	target, err := s.GetGatewayClient(id)
+	if err != nil {
 		return err
 	}
 	tx, err := s.db.Begin()
@@ -121,7 +143,7 @@ func (s *Store) SetDefaultGatewayClient(id string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`UPDATE gateway_clients SET is_default = 0`); err != nil {
+	if err := s.clearDefaultGatewayClientsInTx(tx, gateways.FamilyOf(target.Kind)); err != nil {
 		return err
 	}
 	res, err := tx.Exec(`UPDATE gateway_clients SET is_default = 1, updated_at = ? WHERE id = ?`, time.Now().UTC().Format(time.RFC3339), id)
@@ -138,6 +160,43 @@ func (s *Store) SetDefaultGatewayClient(id string) error {
 // ClearDefaultGatewayClient removes the default marker from all clients.
 func (s *Store) ClearDefaultGatewayClient() error {
 	_, err := s.db.Exec(`UPDATE gateway_clients SET is_default = 0`)
+	return err
+}
+
+// ClearDefaultGatewayClientsForFamily clears defaults for one family only.
+func (s *Store) ClearDefaultGatewayClientsForFamily(family string) error {
+	f, ok := gateways.FamilyFromQuery(family)
+	if !ok {
+		return fmt.Errorf("unknown gateway family %q", family)
+	}
+	kinds := gateways.KindsInFamily(f)
+	if len(kinds) == 0 {
+		return nil
+	}
+	placeholders := strings.Repeat("?,", len(kinds))
+	placeholders = placeholders[:len(placeholders)-1]
+	args := make([]any, len(kinds))
+	for i, k := range kinds {
+		args[i] = k
+	}
+	q := fmt.Sprintf(`UPDATE gateway_clients SET is_default = 0 WHERE kind IN (%s)`, placeholders)
+	_, err := s.db.Exec(q, args...)
+	return err
+}
+
+func (s *Store) clearDefaultGatewayClientsInTx(tx *sql.Tx, family gateways.Family) error {
+	kinds := gateways.KindsInFamily(family)
+	if len(kinds) == 0 {
+		return nil
+	}
+	placeholders := strings.Repeat("?,", len(kinds))
+	placeholders = placeholders[:len(placeholders)-1]
+	args := make([]any, len(kinds))
+	for i, k := range kinds {
+		args[i] = k
+	}
+	q := fmt.Sprintf(`UPDATE gateway_clients SET is_default = 0 WHERE kind IN (%s)`, placeholders)
+	_, err := tx.Exec(q, args...)
 	return err
 }
 
@@ -178,7 +237,8 @@ func (s *Store) UpsertGatewayClient(c GatewayClient, keepPassword bool) (Gateway
 	}
 	defer func() { _ = tx.Rollback() }()
 	if isDefault == 1 {
-		if _, err := tx.Exec(`UPDATE gateway_clients SET is_default = 0`); err != nil {
+		family := gateways.FamilyOf(c.Kind)
+		if err := s.clearDefaultGatewayClientsInTx(tx, family); err != nil {
 			return GatewayClient{}, err
 		}
 	}

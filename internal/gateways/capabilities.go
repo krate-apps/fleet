@@ -48,6 +48,8 @@ func CapabilitiesFor(kind Kind) Capabilities {
 			Files: true, Trackers: true, Peers: true, Chunks: false,
 			TorrentRates: true,
 		}
+	case KindNZBGet, KindSABnzbd, KindJDownloader, KindPyLoad:
+		return Capabilities{List: true, StartStop: true, Erase: true}
 	default:
 		return Capabilities{}
 	}
@@ -63,6 +65,14 @@ func normalizeKind(s string) string {
 		return string(KindTransmission)
 	case "rtorrent":
 		return string(KindRTorrent)
+	case "nzbget":
+		return string(KindNZBGet)
+	case "sabnzbd", "sab":
+		return string(KindSABnzbd)
+	case "jdownloader", "jd":
+		return string(KindJDownloader)
+	case "pyload":
+		return string(KindPyLoad)
 	default:
 		return s
 	}

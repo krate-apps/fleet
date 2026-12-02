@@ -27,6 +27,17 @@ func TestCapabilitiesFor(t *testing.T) {
 	if SupportsFeature(KindDeluge, "peers") {
 		t.Fatal("deluge peers unsupported")
 	}
+	host := CapabilitiesFor(KindNZBGet)
+	if !host.List || !host.StartStop || !host.Erase || host.Add || host.Label {
+		t.Fatalf("nzbget caps: %+v", host)
+	}
+	if SupportsFeature(KindPyLoad, "add") {
+		t.Fatal("pyload should not support add")
+	}
+	if SupportsFeature(KindSABnzbd, "erase") {
+	} else {
+		t.Fatal("sabnzbd erase")
+	}
 }
 
 func TestApplyTorrentActionRejectsEmpty(t *testing.T) {

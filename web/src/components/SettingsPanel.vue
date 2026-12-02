@@ -48,6 +48,7 @@ import ClientLogo from "@/components/ClientLogo.vue";
 import GatewayClientsPanel from "@/components/GatewayClientsPanel.vue";
 import LogsPanel from "@/components/LogsPanel.vue";
 import { useShellModals } from "@/composables/useShellModals";
+import { useToast } from "@/composables/useToast";
 import { useUiDensity, type UiDensity } from "@/composables/useUiDensity";
 import { loadInstalledThemes } from "@/theme/loadInstalledThemes";
 import { useTheme } from "@/theme/useTheme";
@@ -82,6 +83,7 @@ const { themeId, themes, setTheme } = useTheme();
 const { locale, locales, setLocale, t } = useI18n();
 const { density, setDensity } = useUiDensity();
 const { closeAll, settingsSection } = useShellModals();
+const toast = useToast();
 
 const themeCatalog = ref<ThemeCatalogEntry[]>([]);
 const installedThemeKeys = ref<Set<string>>(new Set());
@@ -131,10 +133,13 @@ async function installThemeCatalog(entry: ThemeCatalogEntry) {
     if (res.id) {
       setTheme(res.id);
     }
-    themeCatalogNotice.value = `${t("settings.themeCatalog.install")}: ${entry.name}`;
+    const msg = `${t("settings.themeCatalog.install")}: ${entry.name}`;
+    themeCatalogNotice.value = msg;
+    toast.ok(msg);
   } catch (e) {
-    themeCatalogNotice.value =
-      e instanceof Error ? e.message : t("settings.themeCatalog.error");
+    const msg = e instanceof Error ? e.message : t("settings.themeCatalog.error");
+    themeCatalogNotice.value = msg;
+    toast.error(msg);
   } finally {
     themeCatalogBusy.value = false;
     themeInstallId.value = "";
@@ -317,7 +322,9 @@ onMounted(async () => {
     await loadUpdateLists();
     await refreshThemeCatalog();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   }
 });
 
@@ -328,7 +335,9 @@ async function logout() {
     closeAll();
     await router.replace({ name: "login" });
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -343,7 +352,9 @@ async function runBackup() {
     updateNote.value = t("settings.updates.backupDone", { path: res.path });
     await loadUpdates();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -358,7 +369,9 @@ async function onChannelChange(ev: Event) {
     await loadUpdates();
     await loadUpdateLists();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -370,7 +383,9 @@ async function refreshAvailable() {
   try {
     await loadUpdateLists();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -421,8 +436,11 @@ async function saveToolsForm() {
       parts.push(t("settings.tools.reloaded", { count: String(res.reloaded.length) }));
     }
     toolsNotice.value = parts.join(" — ");
+    toast.ok(toolsNotice.value);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -442,8 +460,11 @@ async function saveFeedsForm() {
     });
     feedModes.value = (await fetchFeeds()).modes ?? [];
     feedsNotice.value = t("settings.feeds.saved");
+    toast.ok(feedsNotice.value);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -463,7 +484,9 @@ async function runPrepareVersion(rel: AvailableUpdate) {
     updateNote.value = t("settings.updates.prepareDone");
     await loadUpdates();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -484,7 +507,9 @@ async function runPrepare() {
     updateNote.value = t("settings.updates.prepareDone");
     await loadUpdates();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -503,7 +528,9 @@ async function runApply() {
     await loadUpdates();
     await loadUpdateLists();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }
@@ -522,7 +549,9 @@ async function runSwitch(version: string) {
     await loadUpdates();
     await loadUpdateLists();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : String(e);
+    error.value = msg;
+    toast.error(msg);
   } finally {
     busy.value = false;
   }

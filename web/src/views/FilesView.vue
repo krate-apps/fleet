@@ -9,6 +9,7 @@ import {
   fetchFSList,
   fetchFSRoots,
   fetchFSText,
+  fetchGateways,
   fetchShares,
   fsContentURL,
   fsCopy,
@@ -17,19 +18,22 @@ import {
   withBase,
   type CapabilitiesResponse,
   type FSEntry,
+  type GatewayClient,
   type ShareLink,
 } from "@/api/client";
 import AppShell from "@/components/AppShell.vue";
-import DownloadQueuePanel from "@/components/DownloadQueuePanel.vue";
+import NativeDownloadQueuePanel from "@/components/NativeDownloadQueuePanel.vue";
 import Modal from "@/components/Modal.vue";
 import PathPicker from "@/components/PathPicker.vue";
 import ToolbarIcon from "@/components/ToolbarIcon.vue";
 import { useExtensionUI } from "@/composables/useExtensionUI";
+import { useToast } from "@/composables/useToast";
 import {
-  APP_ID_TO_QUEUE_EXT,
-  DOWNLOAD_QUEUE_PROVIDERS,
   FILES_TAB_FOLDERS,
-  type DownloadQueueProvider,
+  familyOfGateway,
+  nativeQueueTabsForClients,
+  type NativeQueueTab,
+  type QueueFamily,
 } from "@/extensions/downloadQueues";
 import { useI18n } from "@/i18n/useI18n";
 import {
@@ -56,6 +60,7 @@ type RcloneDrive = {
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const toast = useToast();
 const { active, refresh: refreshExtensions } = useExtensionUI();
 
 const roots = ref<string[]>([]);
@@ -65,6 +70,11 @@ const error = ref("");
 const busy = ref(false);
 const notice = ref("");
 const noticeKind = ref<"ok" | "error">("ok");
+watch([notice, noticeKind], ([value, kind]) => {
+  if (!value) return;
+  if (kind === "error") toast.error(value);
+  else toast.ok(value);
+});
 const previewText = ref("");
 const previewEncoding = ref("");
 const previewKind = ref<"none" | "text" | "image" | "video">("none");
@@ -95,25 +105,30 @@ async function refreshEngine() {
   }
 }
 
-const queueProviders = computed(() => {
-  const activeIds = new Set(active.value.map((e) => e.id));
-  return DOWNLOAD_QUEUE_PROVIDERS.filter((p) => activeIds.has(p.extensionId));
-});
+const gatewayClients = ref<GatewayClient[]>([]);
 
-const downloadersConnected = computed(() => queueProviders.value.length);
+const queueTabs = computed(() => nativeQueueTabsForClients(gatewayClients.value));
+
+const downloadersConnected = computed(
+  () => gatewayClients.value.filter((c) => {
+    if (!c.enabled) return false;
+    const f = familyOfGateway(c);
+    return f === "nzb" || f === "hoster";
+  }).length,
+);
 
 const activeTab = computed(() => {
   const raw = typeof route.query.tab === "string" ? route.query.tab : FILES_TAB_FOLDERS;
   if (raw === FILES_TAB_FOLDERS) return FILES_TAB_FOLDERS;
-  if (queueProviders.value.some((p) => p.extensionId === raw)) return raw;
+  if (queueTabs.value.some((p) => p.id === raw)) return raw;
   return FILES_TAB_FOLDERS;
 });
 
 const isFoldersTab = computed(() => activeTab.value === FILES_TAB_FOLDERS);
 
-const activeProvider = computed((): DownloadQueueProvider | null => {
+const activeQueueTab = computed((): NativeQueueTab | null => {
   if (isFoldersTab.value) return null;
-  return queueProviders.value.find((p) => p.extensionId === activeTab.value) ?? null;
+  return queueTabs.value.find((p) => p.id === activeTab.value) ?? null;
 });
 
 const parentPath = computed(() => {
@@ -204,18 +219,17 @@ const mountEntries = computed(() => {
   return out.sort((a, b) => a.label.localeCompare(b.label));
 });
 
-function queueProviderForApp(appId: string): DownloadQueueProvider | null {
-  const extId = APP_ID_TO_QUEUE_EXT[appId];
-  if (!extId) return null;
-  return queueProviders.value.find((p) => p.extensionId === extId) ?? null;
+function queueFamilyForApp(appId: string): QueueFamily | null {
+  if (appId === "nzbget" || appId === "sabnzbd") return "nzb";
+  if (appId === "jdownloader" || appId === "pyload") return "hoster";
+  return null;
 }
 
 function selectApp(app: FilesApp) {
   selectedAppId.value = app.id;
-  const qp = queueProviderForApp(app.id);
-  if (qp) {
-    // Hosters: open live queue from the sidebar (no Folders/JD/pyLoad tab strip).
-    setTab(qp.extensionId);
+  const family = queueFamilyForApp(app.id);
+  if (family && queueTabs.value.some((t) => t.id === family)) {
+    setTab(family);
     return;
   }
   setTab(FILES_TAB_FOLDERS);
@@ -500,6 +514,11 @@ onMounted(async () => {
     }
     await refreshEngine();
     engineTimer = setInterval(() => void refreshEngine(), 10000);
+    try {
+      gatewayClients.value = (await fetchGateways()).clients ?? [];
+    } catch {
+      gatewayClients.value = [];
+    }
     await loadRoots();
     const initial = typeof route.query.path === "string" ? route.query.path : "";
     await loadDir(initial);
@@ -725,13 +744,6 @@ watch(rcloneActive, () => {
       >
         {{ error }}
       </p>
-      <p
-        v-if="notice"
-        class="fleet-notice"
-        :data-kind="noticeKind"
-      >
-        {{ notice }}
-      </p>
 
       <div
         v-if="isFoldersTab"
@@ -813,13 +825,11 @@ watch(rcloneActive, () => {
         </aside>
       </div>
 
-      <DownloadQueuePanel
-        v-else-if="activeProvider"
-        :key="activeProvider.extensionId"
-        :extension-id="activeProvider.extensionId"
-        :list-method="activeProvider.listMethod"
-        :control-method="activeProvider.controlMethod"
-        :actions="activeProvider.actions"
+      <NativeDownloadQueuePanel
+        v-else-if="activeQueueTab"
+        :key="activeQueueTab.id"
+        :family="activeQueueTab.family"
+        :actions="activeQueueTab.actions"
         @notice="onQueueNotice"
       />
 

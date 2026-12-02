@@ -12,9 +12,11 @@ import {
   type GatewayKind,
   type GatewayProbeResult,
 } from "@/api/client";
+import { useToast } from "@/composables/useToast";
 import { useI18n } from "@/i18n/useI18n";
 
 const { t } = useI18n();
+const toast = useToast();
 
 function capabilityChips(caps: GatewayCapabilities) {
   const rows: Array<{ key: string; short: string; label: string; on: boolean }> = [
@@ -34,8 +36,6 @@ function capabilityChips(caps: GatewayCapabilities) {
 
 const clients = ref<GatewayClient[]>([]);
 const busy = ref(false);
-const error = ref("");
-const notice = ref("");
 const probeById = ref<Record<string, GatewayProbeResult>>({});
 const editingId = ref<string | null>(null);
 const formOpen = ref(false);
@@ -51,7 +51,16 @@ const draft = reactive({
   logPath: "",
 });
 
-const kinds: GatewayKind[] = ["rtorrent", "qbittorrent", "transmission", "deluge"];
+const kinds: GatewayKind[] = [
+  "rtorrent",
+  "qbittorrent",
+  "transmission",
+  "deluge",
+  "nzbget",
+  "sabnzbd",
+  "jdownloader",
+  "pyload",
+];
 
 function kindLabel(kind: GatewayKind | string): string {
   switch (kind) {
@@ -63,6 +72,14 @@ function kindLabel(kind: GatewayKind | string): string {
       return t("settings.clients.kind.transmission");
     case "deluge":
       return t("settings.clients.kind.deluge");
+    case "nzbget":
+      return t("settings.clients.kind.nzbget");
+    case "sabnzbd":
+      return t("settings.clients.kind.sabnzbd");
+    case "jdownloader":
+      return t("settings.clients.kind.jdownloader");
+    case "pyload":
+      return t("settings.clients.kind.pyload");
     default:
       return String(kind);
   }
@@ -70,6 +87,9 @@ function kindLabel(kind: GatewayKind | string): string {
 
 function urlPlaceholder(kind: GatewayKind): string {
   if (kind === "rtorrent") return "unix:///run/user/…/rtorrent.sock";
+  if (kind === "jdownloader") return "http://127.0.0.1:3128";
+  if (kind === "pyload") return "http://127.0.0.1:8000/user/pyload";
+  if (kind === "nzbget" || kind === "sabnzbd") return "http://127.0.0.1:6789";
   return "http://127.0.0.1:8080";
 }
 
@@ -120,15 +140,13 @@ onMounted(async () => {
   try {
     await loadClients();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   }
 });
 
 async function onSave() {
   if (!draft.name.trim() || !draft.url.trim()) return;
   busy.value = true;
-  error.value = "";
-  notice.value = "";
   try {
     await saveGateway({
       id: editingId.value ?? undefined,
@@ -141,11 +159,11 @@ async function onSave() {
       journalUnit: draft.journalUnit.trim(),
       logPath: draft.logPath.trim(),
     });
-    notice.value = t("settings.clients.saved");
+    toast.ok(t("settings.clients.saved"));
     resetDraft();
     await loadClients();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busy.value = false;
   }
@@ -154,14 +172,13 @@ async function onSave() {
 async function onDelete(id: string) {
   if (!window.confirm(t("settings.clients.confirmDelete"))) return;
   busy.value = true;
-  error.value = "";
   try {
     await deleteGateway(id);
     if (editingId.value === id) resetDraft();
     delete probeById.value[id];
     await loadClients();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busy.value = false;
   }
@@ -169,14 +186,12 @@ async function onDelete(id: string) {
 
 async function onSetDefault(id: string) {
   busy.value = true;
-  error.value = "";
-  notice.value = "";
   try {
     await setDefaultGateway(id);
-    notice.value = t("settings.clients.defaultSet");
+    toast.ok(t("settings.clients.defaultSet"));
     await loadClients();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busy.value = false;
   }
@@ -184,20 +199,20 @@ async function onSetDefault(id: string) {
 
 async function onProbeSaved(id: string) {
   busy.value = true;
-  error.value = "";
-  notice.value = "";
+  const client = clients.value.find((c) => c.id === id);
+  const label = client?.name || id;
   try {
     const res = await probeGateway(id);
     probeById.value = { ...probeById.value, [id]: res };
-    notice.value = res.ok
-      ? t("settings.clients.probeOk", { version: res.version || "—" })
-      : t("settings.clients.probeFail", { message: res.message || "error" });
-    if (!res.ok) {
-      error.value = t("settings.clients.probeFail", { message: res.message || "error" });
-      notice.value = "";
+    if (res.ok) {
+      toast.ok(`${label}: ${t("settings.clients.probeOk", { version: res.version || "—" })}`);
+    } else {
+      toast.error(
+        `${label}: ${t("settings.clients.probeFail", { message: res.message || "error" })}`,
+      );
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(`${label}: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     busy.value = false;
   }
@@ -206,8 +221,7 @@ async function onProbeSaved(id: string) {
 async function onProbeDraft() {
   if (!draft.url.trim()) return;
   busy.value = true;
-  error.value = "";
-  notice.value = "";
+  const label = draft.name.trim() || kindLabel(draft.kind);
   try {
     const res = await probeGatewayDraft({
       kind: draft.kind,
@@ -215,11 +229,50 @@ async function onProbeDraft() {
       username: draft.username.trim(),
       password: draft.password,
     });
-    notice.value = res.ok
-      ? t("settings.clients.probeOk", { version: res.version || "—" })
-      : t("settings.clients.probeFail", { message: res.message || "error" });
+    if (res.ok) {
+      toast.ok(`${label}: ${t("settings.clients.probeOk", { version: res.version || "—" })}`);
+    } else {
+      toast.error(
+        `${label}: ${t("settings.clients.probeFail", { message: res.message || "error" })}`,
+      );
+    }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    toast.error(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onProbeAll() {
+  const enabled = clients.value.filter((c) => c.enabled);
+  if (!enabled.length) {
+    toast.info(t("settings.clients.probeAllEmpty"));
+    return;
+  }
+  busy.value = true;
+  let ok = 0;
+  let fail = 0;
+  const next: Record<string, GatewayProbeResult> = { ...probeById.value };
+  try {
+    for (const c of enabled) {
+      try {
+        const res = await probeGateway(c.id);
+        next[c.id] = res;
+        if (res.ok) ok += 1;
+        else fail += 1;
+      } catch (e) {
+        fail += 1;
+        next[c.id] = {
+          ok: false,
+          kind: c.kind,
+          message: e instanceof Error ? e.message : String(e),
+        };
+      }
+      probeById.value = { ...next };
+    }
+    const summary = t("settings.clients.probeAllDone", { ok: String(ok), fail: String(fail) });
+    if (fail > 0) toast.warn(summary);
+    else toast.ok(summary);
   } finally {
     busy.value = false;
   }
@@ -236,23 +289,18 @@ async function onProbeDraft() {
       </p>
     </header>
 
-    <div
-      v-if="error"
-      class="fleet-banner"
-      data-kind="error"
-    >
-      {{ error }}
-    </div>
-    <div
-      v-else-if="notice"
-      class="fleet-banner"
-      data-kind="ok"
-    >
-      {{ notice }}
-    </div>
-
     <div class="fleet-settings-block">
-      <h4>{{ t("settings.clients.registered") }}</h4>
+      <div class="fleet-gateway-list-head">
+        <h4>{{ t("settings.clients.registered") }}</h4>
+        <button
+          type="button"
+          class="fleet-btn"
+          :disabled="busy || !clients.some((c) => c.enabled)"
+          @click="onProbeAll"
+        >
+          {{ t("settings.clients.probeAll") }}
+        </button>
+      </div>
       <ul
         v-if="clients.length"
         class="fleet-gateway-list"
@@ -530,6 +578,18 @@ async function onProbeDraft() {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--fleet-fg-muted);
+}
+
+.fleet-gateway-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.fleet-gateway-list-head h4 {
+  margin: 0;
 }
 
 .fleet-gateway-default {

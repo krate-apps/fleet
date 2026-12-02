@@ -2,10 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
+  fetchGateways,
   fetchSystemStatus,
   formatBytes,
   formatRate,
   type ClientProblem,
+  type GatewayClient,
   type SystemDisk,
   type SystemLoad,
 } from "@/api/client";
@@ -18,7 +20,7 @@ import { useExtensionUI } from "@/composables/useExtensionUI";
 import { useFocusTrap } from "@/composables/useFocusTrap";
 import { useShellModals } from "@/composables/useShellModals";
 import { useTorrentSync } from "@/composables/useTorrentSync";
-import { countActiveQueueProviders } from "@/extensions/downloadQueues";
+import { countEnabledGatewaysByFamily } from "@/extensions/downloadQueues";
 import { useI18n } from "@/i18n/useI18n";
 import { FILEMANAGER_EXT_ID } from "@/lib/downloadRoots";
 import fleetLogo from "@/assets/fleet-logo.png";
@@ -29,6 +31,7 @@ const { torrents: syncTorrents, engine: syncEngine } = useTorrentSync();
 const filesExtActive = computed(() =>
   activeExtensions.value.some((e) => e.id === FILEMANAGER_EXT_ID),
 );
+const gatewayClients = ref<GatewayClient[]>([]);
 
 const props = defineProps<{
   downRate?: number;
@@ -38,7 +41,7 @@ const props = defineProps<{
   seedingCount?: number;
   clientsConnected?: number;
   clientsTotal?: number;
-  /** Active hoster/NZB queue downloaders (JD, pyLoad, …). */
+  /** Enabled native NZB/hoster gateway clients (optional override). */
   downloadersConnected?: number;
   clientProblems?: ClientProblem[];
   initialSearch?: string;
@@ -116,6 +119,11 @@ async function refreshSystem() {
   } catch {
     // optional metrics; keep last known
   }
+  try {
+    gatewayClients.value = (await fetchGateways()).clients ?? [];
+  } catch {
+    // keep last known gateway list
+  }
 }
 
 onMounted(() => {
@@ -126,15 +134,16 @@ onBeforeUnmount(() => {
   if (sysTimer) clearInterval(sysTimer);
 });
 
-const activeExtIds = computed(() => activeExtensions.value.map((e) => e.id));
 const torrentClients = computed(
   () => props.clientsConnected ?? syncEngine.value?.clientsConnected ?? 0,
 );
 const clientsTotal = computed(
   () => props.clientsTotal ?? syncEngine.value?.clientsTotal ?? 0,
 );
-const hosterClients = computed(() => countActiveQueueProviders(activeExtIds.value, "hoster"));
-const nzbClients = computed(() => countActiveQueueProviders(activeExtIds.value, "nzb"));
+const hosterClients = computed(() =>
+  countEnabledGatewaysByFamily(gatewayClients.value, "hoster"),
+);
+const nzbClients = computed(() => countEnabledGatewaysByFamily(gatewayClients.value, "nzb"));
 const clientsTotalLive = computed(
   () => torrentClients.value + hosterClients.value + nzbClients.value,
 );

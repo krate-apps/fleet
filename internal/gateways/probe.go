@@ -60,6 +60,14 @@ func Probe(ctx context.Context, in ProbeInput) ProbeResult {
 		return probeTransmission(ctx, in)
 	case KindDeluge:
 		return probeDeluge(ctx, in)
+	case KindNZBGet:
+		return probeNZBGet(ctx, in)
+	case KindSABnzbd:
+		return probeSABnzbd(ctx, in)
+	case KindJDownloader:
+		return probeJDownloader(ctx, in)
+	case KindPyLoad:
+		return probePyLoad(ctx, in)
 	default:
 		return ProbeResult{OK: false, Kind: in.Kind, Message: "unsupported kind"}
 	}
@@ -239,6 +247,188 @@ func probeDeluge(ctx context.Context, in ProbeInput) ProbeResult {
 		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
 	}
 	return ProbeResult{OK: true, Kind: in.Kind, Version: version, Message: "connected"}
+}
+
+func probeNZBGet(ctx context.Context, in ProbeInput) ProbeResult {
+	client := httpClient()
+	payload := []byte(`{"jsonrpc":"2.0","method":"version","id":1}`)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, in.URL+"/jsonrpc", bytes.NewReader(payload))
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if in.Username != "" || in.Password != "" {
+		req.SetBasicAuth(in.Username, in.Password)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	_ = res.Body.Close()
+	if res.StatusCode >= 400 {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: fmt.Sprintf("HTTP %d", res.StatusCode)}
+	}
+	var parsed struct {
+		Result string `json:"result"`
+		Error  any    `json:"error"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: "invalid JSON"}
+	}
+	if parsed.Error != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: "rpc error"}
+	}
+	if parsed.Result == "" {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: "no version in response"}
+	}
+	return ProbeResult{OK: true, Kind: in.Kind, Version: parsed.Result, Message: "connected"}
+}
+
+func probeSABnzbd(ctx context.Context, in ProbeInput) ProbeResult {
+	client := httpClient()
+	apikey := in.Password
+	base := fmt.Sprintf("%s/api?mode=version&output=json&apikey=%s", in.URL, url.QueryEscape(apikey))
+	candidates := []string{base}
+	if in.Username != "" {
+		candidates = append(candidates, base+"&ma_username="+url.QueryEscape(in.Username)+"&ma_password="+url.QueryEscape(in.Password))
+	}
+	var lastMsg string
+	for _, u := range candidates {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			lastMsg = err.Error()
+			continue
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			lastMsg = err.Error()
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		_ = res.Body.Close()
+		if res.StatusCode >= 400 {
+			lastMsg = fmt.Sprintf("HTTP %d", res.StatusCode)
+			continue
+		}
+		var parsed struct {
+			Version string `json:"version"`
+		}
+		if err := json.Unmarshal(body, &parsed); err != nil {
+			lastMsg = "invalid JSON"
+			continue
+		}
+		if parsed.Version == "" {
+			lastMsg = "no version in response"
+			continue
+		}
+		return ProbeResult{OK: true, Kind: in.Kind, Version: parsed.Version, Message: "connected"}
+	}
+	if lastMsg == "" {
+		lastMsg = "version check failed"
+	}
+	return ProbeResult{OK: false, Kind: in.Kind, Message: lastMsg}
+}
+
+func probeJDownloader(ctx context.Context, in ProbeInput) ProbeResult {
+	client := httpClient()
+	payload := []byte(`{"params":[]}`)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, in.URL+"/downloadcontroller/getSpeedInBps", bytes.NewReader(payload))
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if in.Username != "" || in.Password != "" {
+		req.SetBasicAuth(in.Username, in.Password)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: fmt.Sprintf("HTTP %d", res.StatusCode)}
+	}
+	trim := strings.TrimSpace(string(body))
+	if trim == "" {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: "empty response"}
+	}
+	var asNumber json.Number
+	if err := json.Unmarshal(body, &asNumber); err == nil {
+		return ProbeResult{OK: true, Kind: in.Kind, Message: "connected"}
+	}
+	var wrapped struct {
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(body, &wrapped); err == nil && len(wrapped.Data) > 0 {
+		return ProbeResult{OK: true, Kind: in.Kind, Message: "connected"}
+	}
+	return ProbeResult{OK: false, Kind: in.Kind, Message: "unexpected response"}
+}
+
+func probePyLoad(ctx context.Context, in ProbeInput) ProbeResult {
+	client := httpClient()
+	if err := pyloadLogin(ctx, client, in); err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, in.URL+"/api/status", nil)
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: err.Error()}
+	}
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	_ = res.Body.Close()
+	if res.StatusCode >= 400 {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: fmt.Sprintf("HTTP %d", res.StatusCode)}
+	}
+	if len(body) == 0 {
+		return ProbeResult{OK: false, Kind: in.Kind, Message: "empty status"}
+	}
+	return ProbeResult{OK: true, Kind: in.Kind, Message: "connected"}
+}
+
+func pyloadLogin(ctx context.Context, client *http.Client, in ProbeInput) error {
+	if strings.HasPrefix(in.Password, "pl_") {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, in.URL+"/api/status", nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", in.Password)
+		res, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		_ = res.Body.Close()
+		if res.StatusCode < 400 {
+			return nil
+		}
+	}
+	form := url.Values{}
+	form.Set("username", in.Username)
+	form.Set("password", in.Password)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, in.URL+"/api/login", strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+	_ = res.Body.Close()
+	if res.StatusCode >= 400 {
+		return fmt.Errorf("login HTTP %d", res.StatusCode)
+	}
+	trim := strings.ToLower(strings.TrimSpace(string(body)))
+	if trim == "false" || strings.Contains(trim, "error") {
+		return fmt.Errorf("login failed")
+	}
+	return nil
 }
 
 func joinCookies(cookies []*http.Cookie) string {

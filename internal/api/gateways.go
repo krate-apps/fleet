@@ -32,6 +32,7 @@ type gatewayProbeRequest struct {
 
 type gatewayClientDTO struct {
 	storage.GatewayClient
+	Family       string                `json:"family"`
 	Capabilities gateways.Capabilities `json:"capabilities"`
 }
 
@@ -49,6 +50,7 @@ func (s *Server) handleListGateways(w http.ResponseWriter, _ *http.Request) {
 	for _, c := range list {
 		out = append(out, gatewayClientDTO{
 			GatewayClient: c,
+			Family:        string(gateways.FamilyOf(c.Kind)),
 			Capabilities:  gateways.CapabilitiesFor(c.Kind),
 		})
 	}
@@ -65,11 +67,15 @@ func (s *Server) handleUpsertGateway(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	kind := gateways.Kind(strings.ToLower(strings.TrimSpace(req.Kind)))
-	switch kind {
-	case gateways.KindRTorrent, gateways.KindDeluge, gateways.KindTransmission, gateways.KindQBittorrent:
-	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "kind must be rtorrent, deluge, transmission, or qbittorrent"})
+	kind := gateways.NormalizeKind(req.Kind)
+	if !gateways.ValidKind(kind) {
+		kinds := make([]string, 0, len(gateways.KnownKinds()))
+		for _, k := range gateways.KnownKinds() {
+			kinds = append(kinds, string(k))
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "kind must be one of: " + strings.Join(kinds, ", "),
+		})
 		return
 	}
 	name := strings.TrimSpace(req.Name)
@@ -146,8 +152,14 @@ func (s *Server) handleClearDefaultGateway(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "storage unavailable"})
 		return
 	}
-	if err := s.store.ClearDefaultGatewayClient(); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+	family := strings.TrimSpace(r.URL.Query().Get("family"))
+	if family == "" {
+		if err := s.store.ClearDefaultGatewayClient(); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	} else if err := s.store.ClearDefaultGatewayClientsForFamily(family); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -192,7 +204,7 @@ func (s *Server) handleProbeGatewayDraft(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
-	kind := gateways.Kind(strings.ToLower(strings.TrimSpace(req.Kind)))
+	kind := gateways.NormalizeKind(req.Kind)
 	result := gateways.Probe(r.Context(), gateways.ProbeInput{
 		Kind:     kind,
 		URL:      strings.TrimRight(strings.TrimSpace(req.URL), "/"),

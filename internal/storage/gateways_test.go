@@ -45,16 +45,50 @@ func TestDefaultGatewayClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var defaults int
+	var torrentDefaults int
 	for _, c := range list {
 		if c.IsDefault {
-			defaults++
+			if gateways.FamilyOf(c.Kind) != gateways.FamilyTorrent {
+				t.Fatalf("unexpected non-torrent default %+v", c)
+			}
+			torrentDefaults++
 			if c.ID != "gw_a" {
 				t.Fatalf("default id=%s", c.ID)
 			}
 		}
 	}
-	if defaults != 1 {
-		t.Fatalf("defaults=%d", defaults)
+	if torrentDefaults != 1 {
+		t.Fatalf("torrent defaults=%d", torrentDefaults)
+	}
+
+	nzb, err := store.UpsertGatewayClient(GatewayClient{
+		ID: "gw_nzb", Kind: gateways.KindNZBGet, Name: "N", URL: "http://n", Enabled: true, IsDefault: true,
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !nzb.IsDefault {
+		t.Fatal("nzb default not set")
+	}
+	list, err = store.ListGatewayClients()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultsByFamily := map[gateways.Family]int{}
+	for _, c := range list {
+		if c.IsDefault {
+			defaultsByFamily[gateways.FamilyOf(c.Kind)]++
+		}
+	}
+	if defaultsByFamily[gateways.FamilyTorrent] != 1 || defaultsByFamily[gateways.FamilyNZB] != 1 {
+		t.Fatalf("per-family defaults: %+v", defaultsByFamily)
+	}
+	defTorrent, ok, err := store.GetDefaultGatewayClient()
+	if err != nil || !ok || defTorrent.ID != "gw_a" {
+		t.Fatalf("torrent default %+v ok=%v err=%v", defTorrent, ok, err)
+	}
+	defNZB, ok, err := store.GetDefaultGatewayClientForFamily("nzb")
+	if err != nil || !ok || defNZB.ID != "gw_nzb" {
+		t.Fatalf("nzb default %+v ok=%v err=%v", defNZB, ok, err)
 	}
 }

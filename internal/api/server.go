@@ -201,6 +201,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/v1/gateways/default", s.handleClearDefaultGateway)
 	s.mux.HandleFunc("POST /api/v1/gateways/{id}/probe", s.handleProbeGateway)
 	s.mux.HandleFunc("POST /api/v1/gateways/probe", s.handleProbeGatewayDraft)
+	s.mux.HandleFunc("GET /api/v1/download-queues", s.handleListDownloadQueues)
+	s.mux.HandleFunc("POST /api/v1/download-queues/control", s.handleControlDownloadQueue)
 	s.mux.HandleFunc("GET /api/v1/logs", s.handleLogs)
 	s.mux.HandleFunc("GET /api/v1/events/ws", s.handleEventsWS)
 

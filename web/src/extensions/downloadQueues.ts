@@ -1,53 +1,67 @@
 import type { MessageKey } from "@/i18n/messages";
+import type { GatewayClient, GatewayFamily } from "@/api/client";
 
-/** First-party download-queue providers shown as Files tabs when the extension is active. */
+/** First-party download-queue providers shown as Files tabs (native clients). */
 export type QueueControlAction = "pause" | "resume" | "remove" | "abort" | "restart" | "delete" | "stop" | "force";
 
 export type QueueFamily = "hoster" | "nzb";
 
-export type DownloadQueueProvider = {
-  extensionId: string;
-  /** i18n key for the tab label */
+export type NativeQueueTab = {
+  id: QueueFamily;
   labelKey: MessageKey;
-  listMethod: string;
-  controlMethod: string;
-  actions: QueueControlAction[];
   family: QueueFamily;
+  actions: QueueControlAction[];
 };
 
-export const DOWNLOAD_QUEUE_PROVIDERS: DownloadQueueProvider[] = [
+export const NATIVE_QUEUE_TABS: NativeQueueTab[] = [
   {
-    extensionId: "org.fleet.jdownloader",
-    labelKey: "files.tab.jdownloader",
-    listMethod: "ext.jdownloader.listQueue",
-    controlMethod: "ext.jdownloader.control",
+    id: "nzb",
+    labelKey: "files.tab.nzb",
+    family: "nzb",
     actions: ["pause", "resume", "remove"],
-    family: "hoster",
   },
   {
-    extensionId: "org.fleet.pyload",
-    labelKey: "files.tab.pyload",
-    listMethod: "ext.pyload.listQueue",
-    controlMethod: "ext.pyload.control",
-    actions: ["pause", "resume", "abort", "restart", "delete"],
+    id: "hoster",
+    labelKey: "files.tab.hosters",
     family: "hoster",
+    actions: ["pause", "resume", "remove"],
   },
 ];
 
-/** medias/<client> app id → queue extension (sidebar opens queue, not a top tab). */
-export const APP_ID_TO_QUEUE_EXT: Record<string, string> = {
-  jdownloader: "org.fleet.jdownloader",
-  pyload: "org.fleet.pyload",
-};
+export function familyOfGateway(c: GatewayClient): GatewayFamily | "" {
+  if (c.family) return c.family;
+  switch (c.kind) {
+    case "nzbget":
+    case "sabnzbd":
+      return "nzb";
+    case "jdownloader":
+    case "pyload":
+      return "hoster";
+    case "rtorrent":
+    case "deluge":
+    case "transmission":
+    case "qbittorrent":
+      return "torrent";
+    default:
+      return "";
+  }
+}
 
-export function countActiveQueueProviders(
-  activeIds: Iterable<string>,
-  family?: QueueFamily,
+export function nativeQueueTabsForClients(clients: GatewayClient[]): NativeQueueTab[] {
+  const families = new Set<QueueFamily>();
+  for (const c of clients) {
+    if (!c.enabled) continue;
+    const f = familyOfGateway(c);
+    if (f === "nzb" || f === "hoster") families.add(f);
+  }
+  return NATIVE_QUEUE_TABS.filter((t) => families.has(t.family));
+}
+
+export function countEnabledGatewaysByFamily(
+  clients: GatewayClient[],
+  family: QueueFamily,
 ): number {
-  const set = new Set(activeIds);
-  return DOWNLOAD_QUEUE_PROVIDERS.filter(
-    (p) => set.has(p.extensionId) && (!family || p.family === family),
-  ).length;
+  return clients.filter((c) => c.enabled && familyOfGateway(c) === family).length;
 }
 
 export const FILES_TAB_FOLDERS = "folders";
