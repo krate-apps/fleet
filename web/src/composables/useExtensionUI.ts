@@ -5,6 +5,7 @@ import {
   deactivateExtension,
   fetchExtensions,
 } from "@/api/client";
+import { registerExtensionI18n } from "@/composables/useExtensionI18n";
 import type { ExtensionRecord, UIAction, UIColumn, UIPage, UIPanel } from "@/extensions/types";
 
 const extensions = shallowRef<ExtensionRecord[]>([]);
@@ -18,6 +19,7 @@ async function refresh(force = false) {
   try {
     const res = await fetchExtensions(force);
     extensions.value = res.extensions ?? [];
+    registerExtensionI18n(extensions.value);
     loaded = true;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

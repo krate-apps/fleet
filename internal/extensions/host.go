@@ -36,6 +36,7 @@ type Record struct {
 	Error           string             `json:"error,omitempty"`
 	Manifest        *manifest.Manifest `json:"manifest"`
 	UI              *ui.Contribution   `json:"ui,omitempty"`
+	I18n            ui.LocalePacks     `json:"i18n,omitempty"`
 	UpdatedAt       string             `json:"updatedAt"`
 	Official        bool               `json:"official"`
 	ConsentRequired bool               `json:"consentRequired"`
@@ -491,7 +492,17 @@ func loadPackage(dir string) (*Record, error) {
 		if contrib.ExtensionID != m.ID {
 			return nil, fmt.Errorf("ui extensionId %q does not match manifest id %q", contrib.ExtensionID, m.ID)
 		}
+		i18nDir := filepath.Join(filepath.Dir(uiPath), "i18n")
+		packs, err := ui.LoadLocalePacks(i18nDir)
+		if err != nil {
+			return nil, err
+		}
+		official := IsOfficialExtension(m.ID)
+		if err := ui.ValidateLocalePacks(contrib, packs, official); err != nil {
+			return nil, err
+		}
 		rec.UI = contrib
+		rec.I18n = packs
 	}
 	return rec, nil
 }

@@ -31,11 +31,21 @@ frontend:
 		t.Fatal(err)
 	}
 	uiJSON := []byte(`{
-  "schema": 1,
+  "schema": 2,
   "extensionId": "org.fleet.rssfeeds",
-  "pages": [{"id": "feeds", "title": "Feeds", "route": "/ext/org.fleet.rssfeeds/feeds"}]
+  "pages": [{"id": "feeds", "title": "pages.feeds.title", "route": "/ext/org.fleet.rssfeeds/feeds"}]
 }`)
 	if err := os.WriteFile(filepath.Join(pkg, "ui", "extension.json"), uiJSON, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	i18nDir := filepath.Join(pkg, "ui", "i18n")
+	if err := os.MkdirAll(i18nDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i18nDir, "en.json"), []byte(`{"pages.feeds.title":"Feeds"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i18nDir, "fr.json"), []byte(`{"pages.feeds.title":"Flux"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,6 +65,9 @@ frontend:
 	}
 	if list[0].ID != "org.fleet.rssfeeds" || list[0].UI == nil {
 		t.Fatalf("unexpected record: %+v", list[0])
+	}
+	if list[0].I18n["en"]["pages.feeds.title"] != "Feeds" || list[0].I18n["fr"]["pages.feeds.title"] != "Flux" {
+		t.Fatalf("i18n packs: %+v", list[0].I18n)
 	}
 
 	rec, err := h.Activate("org.fleet.rssfeeds")
@@ -120,5 +133,52 @@ func TestDataDir_usesExtensionData(t *testing.T) {
 	want := filepath.Join("/var/lib/fleet", "extension-data", "org.fleet_rss")
 	if got != want {
 		t.Fatalf("DataDir = %q, want %q", got, want)
+	}
+}
+
+func TestHostRefresh_missingEnPack(t *testing.T) {
+	root := t.TempDir()
+	pkg := filepath.Join(root, "rss")
+	if err := os.MkdirAll(filepath.Join(pkg, "ui"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manifest := []byte(`
+schema: 1
+id: org.fleet.rssfeeds
+name: RSS Manager
+version: 0.1.0
+api: ">=1.0.0 <2.0.0"
+engines: [rtorrent]
+capabilities: [torrents.read]
+frontend:
+  type: declarative
+  entry: ui/extension.json
+`)
+	if err := os.WriteFile(filepath.Join(pkg, "fleet.ext.yaml"), manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uiJSON := []byte(`{
+  "schema": 2,
+  "extensionId": "org.fleet.rssfeeds",
+  "pages": [{"id": "feeds", "title": "pages.feeds.title", "route": "/ext/org.fleet.rssfeeds/feeds"}]
+}`)
+	if err := os.WriteFile(filepath.Join(pkg, "ui", "extension.json"), uiJSON, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := storage.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	h := NewHost(store, root)
+	if err := h.Refresh(); err != nil {
+		t.Fatalf("Refresh should succeed listing broken packages: %v", err)
+	}
+	list := h.List()
+	if len(list) != 1 {
+		t.Fatalf("list = %d", len(list))
+	}
+	if list[0].State != StateError || list[0].Error == "" {
+		t.Fatalf("expected error state, got %+v", list[0])
 	}
 }

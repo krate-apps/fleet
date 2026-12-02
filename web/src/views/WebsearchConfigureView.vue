@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { extensionRPC } from "@/api/client";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 import { useI18n } from "@/i18n/useI18n";
 
 const EXT = "org.fleet.websearch";
 const { t } = useI18n();
+const { tExt } = useExtensionI18n();
+const tx = (key: string, vars?: Record<string, string | number>) => tExt(EXT, key, vars);
 
 type Hit = {
   engine?: string;
@@ -83,7 +86,7 @@ async function saveDefaults() {
     });
     const r = (res.result ?? {}) as { enginesText?: string };
     enginesText.value = r.enginesText ?? enginesText.value;
-    setNotice(t("websearch.saved"));
+    setNotice(tx("vue.websearch.saved"));
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
   } finally {
@@ -93,7 +96,7 @@ async function saveDefaults() {
 
 async function runSearch() {
   if (!query.value.trim()) {
-    setNotice(t("websearch.queryRequired"), "error");
+    setNotice(tx("vue.websearch.queryRequired"), "error");
     return;
   }
   busy.value = true;
@@ -115,7 +118,7 @@ async function runSearch() {
     };
     results.value = Array.isArray(r.results) ? r.results : [];
     diagnostics.value = Array.isArray(r.diagnostics) ? r.diagnostics : [];
-    setNotice(t("websearch.found", { n: r.resultCount ?? results.value.length }));
+    setNotice(tx("vue.websearch.found", { n: r.resultCount ?? results.value.length }));
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
   } finally {
@@ -142,9 +145,9 @@ async function enqueueHit(hit: Hit) {
       added?: number;
     };
     if (r.dryRun) {
-      setNotice(r.dryNotice || t("websearch.dryNotice"));
+      setNotice(r.dryNotice || tx("vue.websearch.dryNotice"));
     } else {
-      setNotice(r.notice || t("websearch.enqueued", { n: r.added ?? 0 }));
+      setNotice(r.notice || tx("vue.websearch.enqueued", { n: r.added ?? 0 }));
     }
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
@@ -169,7 +172,7 @@ async function enqueueAllDryThenConfirm() {
         filterKind: filterKind.value,
       });
       const r = (res.result ?? {}) as { dryNotice?: string; resultCount?: number };
-      setNotice(r.dryNotice || t("websearch.dryNotice"));
+      setNotice(r.dryNotice || tx("vue.websearch.dryNotice"));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e), "error");
     } finally {
@@ -177,7 +180,7 @@ async function enqueueAllDryThenConfirm() {
     }
     return;
   }
-  if (!confirm(t("websearch.confirmAll", { n: results.value.length }))) return;
+  if (!confirm(tx("vue.websearch.confirmAll", { n: results.value.length }))) return;
   busy.value = true;
   try {
     const res = await extensionRPC(EXT, "ext.websearch.search", {
@@ -191,7 +194,7 @@ async function enqueueAllDryThenConfirm() {
       filterKind: filterKind.value,
     });
     const r = (res.result ?? {}) as { added?: number };
-    setNotice(t("websearch.enqueued", { n: r.added ?? 0 }));
+    setNotice(tx("vue.websearch.enqueued", { n: r.added ?? 0 }));
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
   } finally {
@@ -216,11 +219,11 @@ onMounted(async () => {
     <aside class="fleet-ext-config-side">
       <header class="fleet-ext-header">
         <p class="fleet-ext-eyebrow">
-          {{ t("websearch.title") }}
+          {{ tx("vue.websearch.title") }}
         </p>
-        <h2>{{ t("websearch.title") }}</h2>
+        <h2>{{ tx("vue.websearch.title") }}</h2>
         <p class="fleet-ext-note">
-          {{ t("websearch.hint") }}
+          {{ tx("vue.websearch.hint") }}
         </p>
         <p class="fleet-ext-tip">
           {{ t("extensions.configTip") }}
@@ -233,7 +236,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="runSearch"
         >
-          {{ t("websearch.run") }}
+          {{ tx("vue.websearch.run") }}
         </button>
         <button
           type="button"
@@ -241,7 +244,7 @@ onMounted(async () => {
           :disabled="busy || !results.length"
           @click="enqueueAllDryThenConfirm"
         >
-          {{ dryRun ? t("websearch.previewAll") : t("websearch.enqueueAll") }}
+          {{ dryRun ? tx("vue.websearch.previewAll") : tx("vue.websearch.enqueueAll") }}
         </button>
         <button
           type="button"
@@ -249,7 +252,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="saveDefaults"
         >
-          {{ t("websearch.saveDefaults") }}
+          {{ tx("vue.websearch.saveDefaults") }}
         </button>
       </div>
     </aside>
@@ -269,7 +272,7 @@ onMounted(async () => {
       >
         <header class="fleet-decl-form-head">
           <h3 class="fleet-decl-form-title">
-            {{ t("websearch.search") }}
+            {{ tx("vue.websearch.search") }}
           </h3>
         </header>
         <div class="fleet-decl-fields">
@@ -277,7 +280,7 @@ onMounted(async () => {
             class="fleet-decl-field"
             data-wide="true"
           >
-            <span class="fleet-decl-label">{{ t("websearch.query") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.query") }}</span>
             <input
               v-model="query"
               class="fleet-decl-control"
@@ -286,14 +289,14 @@ onMounted(async () => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("websearch.engine") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.engine") }}</span>
             <select
               v-model="engine"
               class="fleet-decl-control"
               :disabled="busy"
             >
               <option value="">
-                {{ t("websearch.allEngines") }}
+                {{ tx("vue.websearch.allEngines") }}
               </option>
               <option
                 v-for="name in engineOptions"
@@ -305,17 +308,17 @@ onMounted(async () => {
             </select>
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("websearch.gateway") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.gateway") }}</span>
             <input
               v-model="gatewayId"
               class="fleet-decl-control"
               type="text"
               :disabled="busy"
-              :placeholder="t('websearch.gatewayPh')"
+              :placeholder="tx("vue.websearch.gatewayPh")"
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("websearch.label") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.label") }}</span>
             <input
               v-model="label"
               class="fleet-decl-control"
@@ -324,35 +327,35 @@ onMounted(async () => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("websearch.sort") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.sort") }}</span>
             <select
               v-model="sortBy"
               class="fleet-decl-control"
               :disabled="busy"
             >
               <option value="engine">
-                {{ t("websearch.sortEngine") }}
+                {{ tx("vue.websearch.sortEngine") }}
               </option>
               <option value="size">
-                {{ t("websearch.sortSizeDesc") }}
+                {{ tx("vue.websearch.sortSizeDesc") }}
               </option>
               <option value="size-asc">
-                {{ t("websearch.sortSizeAsc") }}
+                {{ tx("vue.websearch.sortSizeAsc") }}
               </option>
               <option value="title">
-                {{ t("websearch.sortTitle") }}
+                {{ tx("vue.websearch.sortTitle") }}
               </option>
             </select>
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("websearch.filterKind") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.filterKind") }}</span>
             <select
               v-model="filterKind"
               class="fleet-decl-control"
               :disabled="busy"
             >
               <option value="">
-                {{ t("websearch.filterAll") }}
+                {{ tx("vue.websearch.filterAll") }}
               </option>
               <option value="magnet">
                 magnet
@@ -373,7 +376,7 @@ onMounted(async () => {
               type="checkbox"
               :disabled="busy"
             >
-            <span>{{ t("websearch.dryRun") }}</span>
+            <span>{{ tx("vue.websearch.dryRun") }}</span>
           </label>
         </div>
         <button
@@ -381,28 +384,28 @@ onMounted(async () => {
           class="fleet-btn-primary fleet-form-apply"
           :disabled="busy"
         >
-          {{ t("websearch.run") }}
+          {{ tx("vue.websearch.run") }}
         </button>
       </form>
 
       <section class="fleet-obs-report">
-        <h4>{{ t("websearch.results") }}</h4>
+        <h4>{{ tx("vue.websearch.results") }}</h4>
         <div class="ws-table-wrap">
           <table class="fleet-ext-table">
             <thead>
               <tr>
-                <th>{{ t("websearch.colTitle") }}</th>
-                <th>{{ t("websearch.colEngine") }}</th>
-                <th>{{ t("websearch.colSize") }}</th>
-                <th>{{ t("websearch.colKind") }}</th>
-                <th>{{ t("websearch.colDiag") }}</th>
+                <th>{{ tx("vue.websearch.colTitle") }}</th>
+                <th>{{ tx("vue.websearch.colEngine") }}</th>
+                <th>{{ tx("vue.websearch.colSize") }}</th>
+                <th>{{ tx("vue.websearch.colKind") }}</th>
+                <th>{{ tx("vue.websearch.colDiag") }}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               <tr v-if="!results.length">
                 <td colspan="6">
-                  {{ t("websearch.noResults") }}
+                  {{ tx("vue.websearch.noResults") }}
                 </td>
               </tr>
               <tr
@@ -423,7 +426,7 @@ onMounted(async () => {
                     :disabled="busy"
                     @click="enqueueHit(hit)"
                   >
-                    {{ dryRun ? t("websearch.preview") : t("websearch.enqueue") }}
+                    {{ dryRun ? tx("vue.websearch.preview") : tx("vue.websearch.enqueue") }}
                   </button>
                 </td>
               </tr>
@@ -436,7 +439,7 @@ onMounted(async () => {
         v-if="diagnostics.length"
         class="fleet-obs-report"
       >
-        <h4>{{ t("websearch.diagnostics") }}</h4>
+        <h4>{{ tx("vue.websearch.diagnostics") }}</h4>
         <ul class="ws-diags">
           <li
             v-for="d in diagnostics"
@@ -457,10 +460,10 @@ onMounted(async () => {
       >
         <header class="fleet-decl-form-head">
           <h3 class="fleet-decl-form-title">
-            {{ t("websearch.userEngines") }}
+            {{ tx("vue.websearch.userEngines") }}
           </h3>
           <p class="fleet-decl-form-desc">
-            {{ t("websearch.enginesHelp") }}
+            {{ tx("vue.websearch.enginesHelp") }}
           </p>
         </header>
         <div class="fleet-decl-fields">
@@ -469,7 +472,7 @@ onMounted(async () => {
             data-kind="textarea"
             data-wide="true"
           >
-            <span class="fleet-decl-label">{{ t("websearch.userEngines") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.websearch.userEngines") }}</span>
             <textarea
               v-model="enginesText"
               class="fleet-decl-control fleet-decl-textarea"
@@ -483,7 +486,7 @@ onMounted(async () => {
           class="fleet-btn-primary fleet-form-apply"
           :disabled="busy"
         >
-          {{ t("websearch.saveDefaults") }}
+          {{ tx("vue.websearch.saveDefaults") }}
         </button>
       </form>
     </div>

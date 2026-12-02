@@ -7,7 +7,9 @@ import DslEditorChrome from "@/components/DslEditorChrome.vue";
 import SchedulerSlotsBuilder from "@/components/SchedulerSlotsBuilder.vue";
 import { useExtensionUI } from "@/composables/useExtensionUI";
 import { useShellModals } from "@/composables/useShellModals";
+import { useToast } from "@/composables/useToast";
 import type { UIAction, UIForm } from "@/extensions/types";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 import { useI18n } from "@/i18n/useI18n";
 import { parseExtratioRulesText } from "@/lib/extratioDsl";
 import { parseHooksText } from "@/lib/hooksDsl";
@@ -30,6 +32,8 @@ const router = useRouter();
 const { closeAll } = useShellModals();
 const { findPage, refresh, loading, error: loadError } = useExtensionUI();
 const { t } = useI18n();
+const { tExt } = useExtensionI18n();
+const toast = useToast();
 const notice = ref("");
 const noticeDetail = ref("");
 const noticeKind = ref<"ok" | "error">("ok");
@@ -345,6 +349,8 @@ function setNotice(summary: string, kind: "ok" | "error" = "ok", detail?: string
   notice.value = summary;
   noticeKind.value = kind;
   noticeDetail.value = detail ?? "";
+  if (kind === "error") toast.error(summary);
+  else toast.ok(summary);
 }
 
 function setError(e: unknown) {
@@ -1323,18 +1329,42 @@ async function onAction(actionId: string, label: string, needsConfirm = false) {
       applySaveNotice(res.result, "Journal cleared");
       return;
     }
-    if (extensionId.value === "org.fleet.nzbbridge" && actionId === "rotate-token") {
-      const res = await extensionRPC(extensionId.value, "ext.nzbbridge.rotateToken", {});
+    if (
+      (extensionId.value === "org.fleet.nzb2torrent" || extensionId.value === "org.fleet.nzbbridge") &&
+      actionId === "rotate-token"
+    ) {
+      const res = await extensionRPC(extensionId.value, "ext.nzb2torrent.rotateToken", {});
       applySaveNotice(res.result, "Token rotated");
       return;
     }
-    if (extensionId.value === "org.fleet.nzbbridge" && actionId === "list-journal") {
-      const res = await extensionRPC(extensionId.value, "ext.nzbbridge.listJournal", {});
+    if (
+      (extensionId.value === "org.fleet.nzb2torrent" || extensionId.value === "org.fleet.nzbbridge") &&
+      actionId === "list-journal"
+    ) {
+      const res = await extensionRPC(extensionId.value, "ext.nzb2torrent.listJournal", {});
       applySaveNotice(res.result, "Journal");
       return;
     }
-    if (extensionId.value === "org.fleet.nzbbridge" && actionId === "clear-journal") {
-      const res = await extensionRPC(extensionId.value, "ext.nzbbridge.clearJournal", {});
+    if (
+      (extensionId.value === "org.fleet.nzb2torrent" || extensionId.value === "org.fleet.nzbbridge") &&
+      actionId === "clear-journal"
+    ) {
+      const res = await extensionRPC(extensionId.value, "ext.nzb2torrent.clearJournal", {});
+      applySaveNotice(res.result, "Journal cleared");
+      return;
+    }
+    if (extensionId.value === "org.fleet.ddl2torrent" && actionId === "rotate-token") {
+      const res = await extensionRPC(extensionId.value, "ext.ddl2torrent.rotateToken", {});
+      applySaveNotice(res.result, "Token rotated");
+      return;
+    }
+    if (extensionId.value === "org.fleet.ddl2torrent" && actionId === "list-journal") {
+      const res = await extensionRPC(extensionId.value, "ext.ddl2torrent.listJournal", {});
+      applySaveNotice(res.result, "Journal");
+      return;
+    }
+    if (extensionId.value === "org.fleet.ddl2torrent" && actionId === "clear-journal") {
+      const res = await extensionRPC(extensionId.value, "ext.ddl2torrent.clearJournal", {});
       applySaveNotice(res.result, "Journal cleared");
       return;
     }
@@ -1748,7 +1778,7 @@ async function onAction(actionId: string, label: string, needsConfirm = false) {
           <p class="fleet-ext-eyebrow">
             {{ resolved.extension.name }}
           </p>
-          <h2>{{ resolved.page.title }}</h2>
+          <h2>{{ tExt(extensionId, resolved.page.title) }}</h2>
           <p
             v-if="resolved.extension.description"
             class="fleet-ext-note"
@@ -1769,9 +1799,9 @@ async function onAction(actionId: string, label: string, needsConfirm = false) {
             type="button"
             :class="actionBtnClass(a)"
             :disabled="busy"
-            @click="onAction(a.id, a.label, Boolean(a.confirm))"
+            @click="onAction(a.id, tExt(extensionId, a.label), Boolean(a.confirm))"
           >
-            {{ a.label }}
+            {{ tExt(extensionId, a.label) }}
           </button>
         </div>
       </aside>
@@ -1893,6 +1923,7 @@ async function onAction(actionId: string, label: string, needsConfirm = false) {
         <DeclarativeForm
           v-for="(form, formIdx) in displayForms"
           :key="form.id"
+          :extension-id="extensionId"
           :form="form"
           :initial-values="formInitials[form.id] ?? null"
           @submit="onFormSubmit"

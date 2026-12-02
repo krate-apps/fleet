@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from "vue";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 import type { UIForm } from "@/extensions/types";
 import { useI18n } from "@/i18n/useI18n";
 
 const props = defineProps<{
   form: UIForm;
+  extensionId: string;
   initialValues?: Record<string, unknown> | null;
 }>();
 
@@ -13,7 +15,12 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const { tExt } = useExtensionI18n();
 const values = reactive<Record<string, unknown>>({});
+
+function tx(key: string | undefined | null): string {
+  return tExt(props.extensionId, key);
+}
 
 function defaultForKind(kind: string): unknown {
   return kind === "boolean" ? false : "";
@@ -69,9 +76,13 @@ function helpLooksLikeExample(help: string): boolean {
 const essentialFields = computed(() => props.form.fields.filter((f) => !f.advanced));
 const advancedFields = computed(() => props.form.fields.filter((f) => f.advanced));
 
-const submitLabel = computed(
-  () => props.form.submitLabel?.trim() || t("extensions.apply"),
-);
+const submitLabel = computed(() => {
+  const key = props.form.submitLabel?.trim();
+  if (key) return tx(key);
+  return t("extensions.apply");
+});
+const formTitle = computed(() => tx(props.form.title));
+const formDescription = computed(() => tx(props.form.description));
 
 function onSubmit() {
   emit("submit", { ...values, __formId: props.form.id });
@@ -85,13 +96,13 @@ function onSubmit() {
   >
     <header class="fleet-decl-form-head">
       <h3 class="fleet-decl-form-title">
-        {{ form.title }}
+        {{ formTitle }}
       </h3>
       <p
-        v-if="form.description"
+        v-if="formDescription"
         class="fleet-decl-form-desc"
       >
-        {{ form.description }}
+        {{ formDescription }}
       </p>
     </header>
 
@@ -109,17 +120,17 @@ function onSubmit() {
             class="fleet-decl-check"
             type="checkbox"
           >
-          <span>{{ field.label }}{{ field.required ? " *" : "" }}</span>
+          <span>{{ tx(field.label) }}{{ field.required ? " *" : "" }}</span>
         </template>
         <template v-else>
-          <span class="fleet-decl-label">{{ field.label }}{{ field.required ? " *" : "" }}</span>
+          <span class="fleet-decl-label">{{ tx(field.label) }}{{ field.required ? " *" : "" }}</span>
           <input
             v-if="field.kind === 'number'"
             v-model.number="values[field.name]"
             class="fleet-decl-control"
             type="number"
             :step="numberStep(field)"
-            :placeholder="field.placeholder"
+            :placeholder="tx(field.placeholder)"
             :required="field.required"
           >
           <input
@@ -127,7 +138,7 @@ function onSubmit() {
             v-model="values[field.name]"
             class="fleet-decl-control"
             type="url"
-            :placeholder="field.placeholder"
+            :placeholder="tx(field.placeholder)"
             :required="field.required"
           >
           <select
@@ -147,7 +158,7 @@ function onSubmit() {
               :key="opt.value"
               :value="opt.value"
             >
-              {{ opt.label }}
+              {{ tx(opt.label) }}
             </option>
           </select>
           <textarea
@@ -155,7 +166,7 @@ function onSubmit() {
             :value="String(values[field.name] ?? '')"
             class="fleet-decl-control fleet-decl-textarea"
             :rows="field.rows ?? 8"
-            :placeholder="field.placeholder"
+            :placeholder="tx(field.placeholder)"
             :required="field.required"
             @input="values[field.name] = ($event.target as HTMLTextAreaElement).value"
           />
@@ -164,15 +175,15 @@ function onSubmit() {
             :value="String(values[field.name] ?? '')"
             class="fleet-decl-control"
             type="text"
-            :placeholder="field.placeholder"
+            :placeholder="tx(field.placeholder)"
             :required="field.required"
             @input="values[field.name] = ($event.target as HTMLInputElement).value"
           >
           <span
             v-if="field.help"
             class="fleet-decl-help"
-            :data-example="helpLooksLikeExample(field.help) ? 'true' : 'false'"
-          >{{ field.help }}</span>
+            :data-example="helpLooksLikeExample(tx(field.help)) ? 'true' : 'false'"
+          >{{ tx(field.help) }}</span>
         </template>
       </label>
     </div>
@@ -196,17 +207,17 @@ function onSubmit() {
               class="fleet-decl-check"
               type="checkbox"
             >
-            <span>{{ field.label }}{{ field.required ? " *" : "" }}</span>
+            <span>{{ tx(field.label) }}{{ field.required ? " *" : "" }}</span>
           </template>
           <template v-else>
-            <span class="fleet-decl-label">{{ field.label }}{{ field.required ? " *" : "" }}</span>
+            <span class="fleet-decl-label">{{ tx(field.label) }}{{ field.required ? " *" : "" }}</span>
             <input
               v-if="field.kind === 'number'"
               v-model.number="values[field.name]"
               class="fleet-decl-control"
               type="number"
               :step="numberStep(field)"
-              :placeholder="field.placeholder"
+              :placeholder="tx(field.placeholder)"
               :required="field.required"
             >
             <input
@@ -214,7 +225,7 @@ function onSubmit() {
               v-model="values[field.name]"
               class="fleet-decl-control"
               type="url"
-              :placeholder="field.placeholder"
+              :placeholder="tx(field.placeholder)"
               :required="field.required"
             >
             <select
@@ -234,7 +245,7 @@ function onSubmit() {
                 :key="opt.value"
                 :value="opt.value"
               >
-                {{ opt.label }}
+                {{ tx(opt.label) }}
               </option>
             </select>
             <textarea
@@ -242,7 +253,7 @@ function onSubmit() {
               :value="String(values[field.name] ?? '')"
               class="fleet-decl-control fleet-decl-textarea"
               :rows="field.rows ?? 8"
-              :placeholder="field.placeholder"
+              :placeholder="tx(field.placeholder)"
               :required="field.required"
               @input="values[field.name] = ($event.target as HTMLTextAreaElement).value"
             />
@@ -251,15 +262,15 @@ function onSubmit() {
               :value="String(values[field.name] ?? '')"
               class="fleet-decl-control"
               type="text"
-              :placeholder="field.placeholder"
+              :placeholder="tx(field.placeholder)"
               :required="field.required"
               @input="values[field.name] = ($event.target as HTMLInputElement).value"
             >
             <span
               v-if="field.help"
               class="fleet-decl-help"
-              :data-example="helpLooksLikeExample(field.help) ? 'true' : 'false'"
-            >{{ field.help }}</span>
+              :data-example="helpLooksLikeExample(tx(field.help)) ? 'true' : 'false'"
+            >{{ tx(field.help) }}</span>
           </template>
         </label>
       </div>

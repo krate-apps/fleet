@@ -67,6 +67,9 @@ export type UIContribution = {
   forms?: UIForm[];
 };
 
+/** locale → message key → text (from ui/i18n/*.json). */
+export type ExtensionLocalePacks = Record<string, Record<string, string>>;
+
 export type ExtensionRecord = {
   id: string;
   name: string;
@@ -76,6 +79,7 @@ export type ExtensionRecord = {
   state: "discovered" | "inactive" | "active" | "error";
   error?: string;
   ui?: UIContribution;
+  i18n?: ExtensionLocalePacks;
   updatedAt: string;
   official?: boolean;
   consentRequired?: boolean;

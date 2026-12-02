@@ -393,7 +393,7 @@ echo '{"ok":true,"json":true}'
 			ArtifactsDir:  filepath.Join(dataDir, "artifacts"),
 		},
 	}
-	_, err = bridge.Handle(context.Background(), "org.fleet.nzbbridge", nil, backend.MethodToolsMktorrent, json.RawMessage(`{}`))
+	_, err = bridge.Handle(context.Background(), "org.fleet.nzb2torrent", nil, backend.MethodToolsMktorrent, json.RawMessage(`{}`))
 	if err == nil {
 		t.Fatal("expected tools.mktorrent capability error")
 	}
@@ -403,7 +403,7 @@ echo '{"ok":true,"json":true}'
 		"private":  true,
 		"name":     "demo",
 	})
-	out, err := bridge.Handle(context.Background(), "org.fleet.nzbbridge", []string{"tools.mktorrent"}, backend.MethodToolsMktorrent, params)
+	out, err := bridge.Handle(context.Background(), "org.fleet.nzb2torrent", []string{"tools.mktorrent"}, backend.MethodToolsMktorrent, params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ echo '{"ok":true,"json":true}'
 			if j.Status != jobs.StatusSucceeded {
 				t.Fatalf("job failed: %s", j.Error)
 			}
-			if j.ExtensionID != "org.fleet.nzbbridge" {
+			if j.ExtensionID != "org.fleet.nzb2torrent" {
 				t.Fatalf("extensionId=%q", j.ExtensionID)
 			}
 			break

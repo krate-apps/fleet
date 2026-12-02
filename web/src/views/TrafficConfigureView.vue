@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { extensionRPC } from "@/api/client";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 import { useI18n } from "@/i18n/useI18n";
 
 const EXT = "org.fleet.traffic";
 const { t } = useI18n();
+const { tExt } = useExtensionI18n();
+const tx = (key: string, vars?: Record<string, string | number>) => tExt(EXT, key, vars);
 
 type Settings = {
   enabled: boolean;
@@ -199,11 +202,11 @@ onMounted(async () => {
     <aside class="fleet-ext-config-side">
       <header class="fleet-ext-header">
         <p class="fleet-ext-eyebrow">
-          {{ t("traffic.title") }}
+          {{ tx("vue.traffic.title") }}
         </p>
-        <h2>{{ t("traffic.title") }}</h2>
+        <h2>{{ tx("vue.traffic.title") }}</h2>
         <p class="fleet-ext-note">
-          {{ t("traffic.hint") }}
+          {{ tx("vue.traffic.hint") }}
         </p>
         <p class="fleet-ext-tip">
           {{ t("extensions.configTip") }}
@@ -216,7 +219,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="collectNow"
         >
-          {{ t("traffic.collect") }}
+          {{ tx("vue.traffic.collect") }}
         </button>
         <button
           type="button"
@@ -224,7 +227,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="loadTrackers"
         >
-          {{ t("traffic.refreshTrackers") }}
+          {{ tx("vue.traffic.refreshTrackers") }}
         </button>
         <button
           type="button"
@@ -232,7 +235,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="exportStats('json')"
         >
-          {{ t("traffic.exportJson") }}
+          {{ tx("vue.traffic.exportJson") }}
         </button>
         <button
           type="button"
@@ -240,7 +243,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="exportStats('csv')"
         >
-          {{ t("traffic.exportCsv") }}
+          {{ tx("vue.traffic.exportCsv") }}
         </button>
         <button
           type="button"
@@ -248,7 +251,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="clearStats"
         >
-          {{ t("traffic.clear") }}
+          {{ tx("vue.traffic.clear") }}
         </button>
       </div>
     </aside>
@@ -268,12 +271,12 @@ onMounted(async () => {
       >
         <header class="fleet-decl-form-head">
           <h3 class="fleet-decl-form-title">
-            {{ t("traffic.settings") }}
+            {{ tx("vue.traffic.settings") }}
           </h3>
         </header>
         <div class="fleet-decl-fields">
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">{{ t("traffic.interval") }}</span>
+            <span class="fleet-decl-label">{{ tx("vue.traffic.interval") }}</span>
             <input
               v-model.number="settings.intervalMin"
               class="fleet-decl-control"
@@ -294,7 +297,7 @@ onMounted(async () => {
       </form>
 
       <section class="fleet-obs-report">
-        <h4>{{ t("traffic.series") }}</h4>
+        <h4>{{ tx("vue.traffic.series") }}</h4>
         <div class="fleet-ext-actions trafic-mode-actions">
           <button
             type="button"
@@ -303,7 +306,7 @@ onMounted(async () => {
             :disabled="busy"
             @click="loadSeries('day')"
           >
-            {{ t("traffic.day") }}
+            {{ tx("vue.traffic.day") }}
           </button>
           <button
             type="button"
@@ -312,7 +315,7 @@ onMounted(async () => {
             :disabled="busy"
             @click="loadSeries('week')"
           >
-            {{ t("traffic.week") }}
+            {{ tx("vue.traffic.week") }}
           </button>
           <button
             type="button"
@@ -321,7 +324,7 @@ onMounted(async () => {
             :disabled="busy"
             @click="loadSeries('month')"
           >
-            {{ t("traffic.month") }}
+            {{ tx("vue.traffic.month") }}
           </button>
           <button
             type="button"
@@ -330,16 +333,16 @@ onMounted(async () => {
             :disabled="busy"
             @click="loadSeries('year')"
           >
-            {{ t("traffic.year") }}
+            {{ tx("vue.traffic.year") }}
           </button>
         </div>
         <div class="trafic-table-wrap">
           <table class="fleet-ext-table">
             <thead>
               <tr>
-                <th>{{ t("traffic.bucket") }}</th>
-                <th>{{ t("traffic.up") }}</th>
-                <th>{{ t("traffic.down") }}</th>
+                <th>{{ tx("vue.traffic.bucket") }}</th>
+                <th>{{ tx("vue.traffic.up") }}</th>
+                <th>{{ tx("vue.traffic.down") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -357,20 +360,20 @@ onMounted(async () => {
       </section>
 
       <section class="fleet-obs-report">
-        <h4>{{ t("traffic.trackers") }}</h4>
+        <h4>{{ tx("vue.traffic.trackers") }}</h4>
         <div class="trafic-table-wrap">
           <table class="fleet-ext-table">
             <thead>
               <tr>
-                <th>{{ t("traffic.host") }}</th>
-                <th>{{ t("traffic.up") }}</th>
-                <th>{{ t("traffic.down") }}</th>
+                <th>{{ tx("vue.traffic.host") }}</th>
+                <th>{{ tx("vue.traffic.up") }}</th>
+                <th>{{ tx("vue.traffic.down") }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="!trackers.length">
                 <td colspan="3">
-                  {{ t("traffic.noTrackers") }}
+                  {{ tx("vue.traffic.noTrackers") }}
                 </td>
               </tr>
               <tr

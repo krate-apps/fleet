@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, reactive, ref } from "vue";
 import { extensionRPC } from "@/api/client";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 import { useI18n } from "@/i18n/useI18n";
 
-const { t } = useI18n();
 const EXT = "org.fleet.autodownload";
+const { t } = useI18n();
+const { tExt } = useExtensionI18n();
+const tx = (key: string, vars?: Record<string, string | number>) => tExt(EXT, key, vars);
 
 type IrcServer = {
   id: string;
@@ -333,7 +336,7 @@ function commitServer() {
   s.id = s.id.trim();
   s.host = s.host.trim();
   if (!s.id || !s.host) {
-    setNotice("Server id and host are required", "error");
+    setNotice(tx('vue.autodownload.serverRequired'), "error");
     return;
   }
   s.channels = splitList(serverChannelsText.value);
@@ -372,7 +375,7 @@ function commitFilter() {
   f.name = f.name.trim();
   f.id = f.id.trim() || f.name.replace(/\s+/g, "_") || `f${filters.value.length + 1}`;
   if (!f.name) {
-    setNotice("Filter name is required", "error");
+    setNotice(tx('vue.autodownload.filterNameRequired'), "error");
     return;
   }
   f.channels = splitList(filterChannelsText.value);
@@ -431,7 +434,7 @@ async function doExportConfig() {
   try {
     const res = await extensionRPC(EXT, "ext.autodownload.exportConfig", { includeSecrets: false });
     exportPreview.value = JSON.stringify(res.result ?? {}, null, 2);
-    setNotice("Export ready (secrets stripped)");
+    setNotice(tx('vue.autodownload.exportReady'));
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
   } finally {
@@ -442,7 +445,7 @@ async function doExportConfig() {
 async function doImportConfig(merge: boolean) {
   const text = importJSON.value.trim();
   if (!text) {
-    setNotice("Paste export JSON first", "error");
+    setNotice(tx('vue.autodownload.pasteJsonFirst'), "error");
     return;
   }
   busy.value = true;
@@ -464,7 +467,7 @@ async function clearGrabHistory() {
   notice.value = "";
   try {
     await extensionRPC(EXT, "ext.autodownload.clearGrabs", {});
-    setNotice("Grab history cleared");
+    setNotice(tx('vue.autodownload.grabsCleared'));
     await loadGrabs();
     await loadStats();
   } catch (e) {
@@ -494,7 +497,7 @@ onUnmounted(() => {
         <p class="fleet-ext-eyebrow">
           AutoDL
         </p>
-        <h2>IRC + watch</h2>
+        <h2>{{ tx('vue.autodownload.title') }}</h2>
         <p class="fleet-ext-note">
           Configure IRC announce filters and watch directories without pipe/JSON DSL.
         </p>
@@ -512,7 +515,7 @@ onUnmounted(() => {
           type="button"
           class="fleet-btn"
           :disabled="busy"
-          @click="runAction('ext.autodownload.scan', 'Watch scan started')"
+          @click="runAction('ext.autodownload.scan', tx('vue.autodownload.watchScanStarted'))"
         >
           Scan watch dirs
         </button>
@@ -520,7 +523,7 @@ onUnmounted(() => {
           type="button"
           class="fleet-btn"
           :disabled="busy"
-          @click="runAction('ext.autodownload.restartIRC', 'IRC restart requested')"
+          @click="runAction('ext.autodownload.restartIRC', tx('vue.autodownload.ircRestartRequested'))"
         >
           Restart IRC
         </button>
@@ -528,7 +531,7 @@ onUnmounted(() => {
           type="button"
           class="fleet-btn"
           :disabled="busy"
-          @click="loadGrabs().then(() => setNotice('Grab history refreshed'))"
+          @click="loadGrabs().then(() => setNotice(tx('vue.autodownload.grabsRefreshed')))"
         >
           Refresh grabs
         </button>
@@ -549,14 +552,10 @@ onUnmounted(() => {
           Last 24h
         </p>
         <p>
-          Announces {{ stats.announces?.announces ?? 0 }}
-          · rejects {{ stats.announces?.rejects ?? 0 }}
-          · grabs {{ stats.announces?.grabs ?? 0 }}
+          {{ tx("vue.autodownload.statsAnnounces", { n: String(stats.announces?.announces ?? 0), r: String(stats.announces?.rejects ?? 0), g: String(stats.announces?.grabs ?? 0) }) }}
         </p>
         <p>
-          Journal ok {{ stats.grabs?.ok ?? 0 }}
-          · fail {{ stats.grabs?.fail ?? 0 }}
-          · dry {{ stats.grabs?.dryRun ?? 0 }}
+          {{ tx("vue.autodownload.statsJournal", { ok: String(stats.grabs?.ok ?? 0), fail: String(stats.grabs?.fail ?? 0), dry: String(stats.grabs?.dryRun ?? 0) }) }}
         </p>
       </div>
     </aside>
@@ -571,7 +570,7 @@ onUnmounted(() => {
       </div>
 
       <section class="fleet-autodl-section">
-        <h3>Global</h3>
+        <h3>{{ tx('vue.autodownload.global') }}</h3>
         <div class="fleet-autodl-toggles">
           <div class="fleet-autodl-toggles-rest">
             <label
@@ -583,7 +582,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Paused</span>
+              <span>{{ tx('vue.autodownload.paused') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -594,7 +593,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Dry run</span>
+              <span>{{ tx('vue.autodownload.dryRun') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -605,7 +604,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Start after add</span>
+              <span>{{ tx('vue.autodownload.startAfterAdd') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -616,13 +615,13 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Remove watched file after add</span>
+              <span>{{ tx('vue.autodownload.removeAfterAdd') }}</span>
             </label>
           </div>
         </div>
         <div class="fleet-autodl-grid fleet-autodl-metrics">
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Watch interval (seconds)</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.watchInterval') }}</span>
             <input
               v-model.number="global.intervalSec"
               class="fleet-decl-control"
@@ -632,7 +631,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Grab journal retention</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.grabRetention') }}</span>
             <input
               v-model.number="global.grabRetention"
               class="fleet-decl-control"
@@ -640,14 +639,14 @@ onUnmounted(() => {
               min="1"
               max="5000"
             >
-            <span class="fleet-decl-help">Max stored grabs (default 500, max 5000).</span>
+            <span class="fleet-decl-help">{{ tx('vue.autodownload.grabRetentionHelp') }}</span>
           </label>
         </div>
       </section>
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>Watch directories</h3>
+          <h3>{{ tx('vue.autodownload.watchDirs') }}</h3>
         </div>
         <ul class="fleet-autodl-list">
           <li
@@ -675,7 +674,7 @@ onUnmounted(() => {
             v-model="newDir"
             class="fleet-decl-control"
             type="text"
-            placeholder="/path/under/download_roots"
+            :placeholder="tx('vue.autodownload.pathPh')"
             @keydown.enter.prevent="addDir"
           >
           <button
@@ -690,7 +689,7 @@ onUnmounted(() => {
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>IRC servers</h3>
+          <h3>{{ tx('vue.autodownload.ircServers') }}</h3>
           <button
             type="button"
             class="fleet-btn"
@@ -728,11 +727,11 @@ onUnmounted(() => {
         <table class="fleet-autodl-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Host</th>
-              <th>Nick</th>
-              <th>Channels</th>
-              <th>On</th>
+              <th>{{ tx('vue.autodownload.id') }}</th>
+              <th>{{ tx('vue.autodownload.host') }}</th>
+              <th>{{ tx('vue.autodownload.nick') }}</th>
+              <th>{{ tx('vue.autodownload.channels') }}</th>
+              <th>{{ tx('vue.autodownload.on') }}</th>
               <th />
             </tr>
           </thead>
@@ -778,10 +777,10 @@ onUnmounted(() => {
           v-if="editingServer"
           class="fleet-autodl-editor"
         >
-          <h4>{{ servers.some((x) => x.id === editingServer!.id) ? "Edit server" : "New server" }}</h4>
+          <h4>{{ servers.some((x) => x.id === editingServer!.id) ? tx('vue.autodownload.editServer') : tx('vue.autodownload.newServer') }}</h4>
           <div class="fleet-autodl-grid">
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">ID</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.id') }}</span>
               <input
                 v-model="editingServer.id"
                 class="fleet-decl-control"
@@ -789,7 +788,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Host</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.host') }}</span>
               <input
                 v-model="editingServer.host"
                 class="fleet-decl-control"
@@ -797,7 +796,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Port</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.port') }}</span>
               <input
                 v-model.number="editingServer.port"
                 class="fleet-decl-control"
@@ -805,7 +804,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Nick</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.nick') }}</span>
               <input
                 v-model="editingServer.nick"
                 class="fleet-decl-control"
@@ -813,7 +812,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Password</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.password') }}</span>
               <input
                 v-model="editingServer.password"
                 class="fleet-decl-control"
@@ -822,7 +821,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">NickServ password</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.nickserv') }}</span>
               <input
                 v-model="editingServer.nickServPassword"
                 class="fleet-decl-control"
@@ -834,14 +833,14 @@ onUnmounted(() => {
               class="fleet-decl-field"
               data-wide="true"
             >
-              <span class="fleet-decl-label">Channels</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.channels') }}</span>
               <input
                 v-model="serverChannelsText"
                 class="fleet-decl-control"
                 type="text"
-                placeholder="#announce, #releases"
+                :placeholder="tx('vue.autodownload.channelsPh')"
               >
-              <span class="fleet-decl-help">Comma or newline separated.</span>
+              <span class="fleet-decl-help">{{ tx('vue.autodownload.commaOrNewline') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -852,7 +851,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>TLS</span>
+              <span>{{ tx('vue.autodownload.tls') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -863,7 +862,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Enabled</span>
+              <span>{{ tx('vue.autodownload.enabled') }}</span>
             </label>
           </div>
           <div class="fleet-ext-actions">
@@ -887,7 +886,7 @@ onUnmounted(() => {
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>Filters</h3>
+          <h3>{{ tx('vue.autodownload.filters') }}</h3>
           <button
             type="button"
             class="fleet-btn"
@@ -899,10 +898,10 @@ onUnmounted(() => {
         <table class="fleet-autodl-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Include</th>
-              <th>Scope</th>
-              <th>On</th>
+              <th>{{ tx('vue.autodownload.name') }}</th>
+              <th>{{ tx('vue.autodownload.include') }}</th>
+              <th>{{ tx('vue.autodownload.scope') }}</th>
+              <th>{{ tx('vue.autodownload.on') }}</th>
               <th />
             </tr>
           </thead>
@@ -951,19 +950,19 @@ onUnmounted(() => {
           v-if="editingFilter"
           class="fleet-autodl-editor"
         >
-          <h4>{{ filters.some((x) => x.id === editingFilter!.id) ? "Edit filter" : "New filter" }}</h4>
+          <h4>{{ filters.some((x) => x.id === editingFilter!.id) ? tx('vue.autodownload.editFilter') : tx('vue.autodownload.newFilter') }}</h4>
           <div class="fleet-autodl-grid">
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">ID</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.id') }}</span>
               <input
                 v-model="editingFilter.id"
                 class="fleet-decl-control"
                 type="text"
-                placeholder="auto from name"
+                :placeholder="tx('vue.autodownload.autoFromName')"
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Name</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.name') }}</span>
               <input
                 v-model="editingFilter.name"
                 class="fleet-decl-control"
@@ -974,7 +973,7 @@ onUnmounted(() => {
               class="fleet-decl-field"
               data-wide="true"
             >
-              <span class="fleet-decl-label">Title include (regex)</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.titleInclude') }}</span>
               <input
                 v-model="editingFilter.titleInclude"
                 class="fleet-decl-control fleet-autodl-mono"
@@ -985,7 +984,7 @@ onUnmounted(() => {
               class="fleet-decl-field"
               data-wide="true"
             >
-              <span class="fleet-decl-label">Title exclude (regex)</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.titleExclude') }}</span>
               <input
                 v-model="editingFilter.titleExclude"
                 class="fleet-decl-control fleet-autodl-mono"
@@ -993,7 +992,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Min size MiB</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.minSize') }}</span>
               <input
                 v-model.number="editingFilter.minSizeMB"
                 class="fleet-decl-control"
@@ -1002,7 +1001,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Max size MiB</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.maxSize') }}</span>
               <input
                 v-model.number="editingFilter.maxSizeMB"
                 class="fleet-decl-control"
@@ -1011,16 +1010,16 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Resolution</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.resolution') }}</span>
               <input
                 v-model="editingFilter.resolution"
                 class="fleet-decl-control"
                 type="text"
-                placeholder="720p"
+                :placeholder="tx('vue.autodownload.resPh')"
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Source</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.source') }}</span>
               <input
                 v-model="editingFilter.source"
                 class="fleet-decl-control"
@@ -1028,7 +1027,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Group</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.group') }}</span>
               <input
                 v-model="editingFilter.group"
                 class="fleet-decl-control"
@@ -1036,7 +1035,7 @@ onUnmounted(() => {
               >
             </label>
             <label class="fleet-decl-field">
-              <span class="fleet-decl-label">Label</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.label') }}</span>
               <input
                 v-model="editingFilter.label"
                 class="fleet-decl-control"
@@ -1047,7 +1046,7 @@ onUnmounted(() => {
               class="fleet-decl-field"
               data-wide="true"
             >
-              <span class="fleet-decl-label">Channels</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.channels') }}</span>
               <input
                 v-model="filterChannelsText"
                 class="fleet-decl-control"
@@ -1059,14 +1058,14 @@ onUnmounted(() => {
               class="fleet-decl-field"
               data-wide="true"
             >
-              <span class="fleet-decl-label">Server IDs</span>
+              <span class="fleet-decl-label">{{ tx('vue.autodownload.serverIds') }}</span>
               <input
                 v-model="filterServerIdsText"
                 class="fleet-decl-control"
                 type="text"
-                placeholder="main"
+                :placeholder="tx('vue.autodownload.sourcePh')"
               >
-              <span class="fleet-decl-help">Empty = any server / channel.</span>
+              <span class="fleet-decl-help">{{ tx('vue.autodownload.emptyAnyScope') }}</span>
             </label>
             <label
               class="fleet-decl-field"
@@ -1077,7 +1076,7 @@ onUnmounted(() => {
                 class="fleet-decl-check"
                 type="checkbox"
               >
-              <span>Enabled</span>
+              <span>{{ tx('vue.autodownload.enabled') }}</span>
             </label>
           </div>
           <div class="fleet-ext-actions">
@@ -1101,7 +1100,7 @@ onUnmounted(() => {
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>Test filter</h3>
+          <h3>{{ tx('vue.autodownload.testFilter') }}</h3>
         </div>
         <p class="fleet-ext-note">
           Simulate an announce against one filter (or all) without enqueuing.
@@ -1111,16 +1110,16 @@ onUnmounted(() => {
             class="fleet-decl-field"
             data-wide="true"
           >
-            <span class="fleet-decl-label">Title</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.titleField') }}</span>
             <input
               v-model="testForm.title"
               class="fleet-decl-control"
               type="text"
-              placeholder="Show.S01E01.720p.WEB-GROUP"
+              :placeholder="tx('vue.autodownload.testTitlePh')"
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Filter ID (optional)</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.filterIdOptional') }}</span>
             <input
               v-model="testForm.filterId"
               class="fleet-decl-control"
@@ -1129,7 +1128,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Server ID</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.serverId') }}</span>
             <input
               v-model="testForm.serverId"
               class="fleet-decl-control"
@@ -1137,7 +1136,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Channel</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.channel') }}</span>
             <input
               v-model="testForm.channel"
               class="fleet-decl-control"
@@ -1146,7 +1145,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Size MiB</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.sizeMib') }}</span>
             <input
               v-model.number="testForm.sizeMB"
               class="fleet-decl-control"
@@ -1173,7 +1172,7 @@ onUnmounted(() => {
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>Grab history</h3>
+          <h3>{{ tx('vue.autodownload.grabHistory') }}</h3>
           <button
             type="button"
             class="fleet-btn"
@@ -1193,7 +1192,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Channel</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.channel') }}</span>
             <input
               v-model="grabQuery.channel"
               class="fleet-decl-control"
@@ -1209,7 +1208,7 @@ onUnmounted(() => {
             >
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Source</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.source') }}</span>
             <select
               v-model="grabQuery.source"
               class="fleet-decl-control"
@@ -1226,7 +1225,7 @@ onUnmounted(() => {
             </select>
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Result</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.result') }}</span>
             <select
               v-model="grabQuery.result"
               class="fleet-decl-control"
@@ -1246,12 +1245,12 @@ onUnmounted(() => {
             </select>
           </label>
           <label class="fleet-decl-field">
-            <span class="fleet-decl-label">Search</span>
+            <span class="fleet-decl-label">{{ tx('vue.autodownload.search') }}</span>
             <input
               v-model="grabQuery.query"
               class="fleet-decl-control"
               type="text"
-              placeholder="title or infohash"
+              :placeholder="tx('vue.autodownload.searchPh')"
             >
           </label>
         </div>
@@ -1260,7 +1259,7 @@ onUnmounted(() => {
             type="button"
             class="fleet-btn"
             :disabled="busy"
-            @click="loadGrabs().then(() => setNotice('Grab history refreshed'))"
+            @click="loadGrabs().then(() => setNotice(tx('vue.autodownload.grabsRefreshed')))"
           >
             Apply filters
           </button>
@@ -1272,12 +1271,12 @@ onUnmounted(() => {
             const scope = [g.serverId, g.channel].filter(Boolean).join("/");
             return `${g.ts || "-"} [${flag}] ${g.source || "?"} ${scope ? `(${scope}) ` : ""}${g.title || g.infohash || "-"} filter=${g.filterId || "-"}${err}`;
           }).join("\n")
-          : "No grabs recorded." }}</pre>
+          : tx('vue.autodownload.noGrabs') }}</pre>
       </section>
 
       <section class="fleet-autodl-section">
         <div class="fleet-autodl-section-head">
-          <h3>Export / import</h3>
+          <h3>{{ tx('vue.autodownload.exportImport') }}</h3>
         </div>
         <p class="fleet-ext-note">
           JSON of IRC servers + filters. Secrets are omitted on export; import keeps existing passwords when blank.
@@ -1312,7 +1311,7 @@ onUnmounted(() => {
           class="fleet-decl-field"
           data-wide="true"
         >
-          <span class="fleet-decl-label">Import JSON</span>
+          <span class="fleet-decl-label">{{ tx('vue.autodownload.importJson') }}</span>
           <textarea
             v-model="importJSON"
             class="fleet-decl-control fleet-autodl-mono"
@@ -1338,8 +1337,7 @@ onUnmounted(() => {
           v-if="showAdvanced"
           class="fleet-ext-note"
         >
-          Use Apply below as the primary path. The legacy textarea DSL remains available via the
-          declarative forms API for automation; prefer this screen for day-to-day edits.
+          {{ tx('vue.autodownload.tipLegacy') }}
         </p>
       </section>
 

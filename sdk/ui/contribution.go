@@ -8,7 +8,9 @@ import (
 	"strings"
 )
 
-const SchemaVersion = 1
+// SchemaVersion is the declarative UI contribution schema.
+// Schema 2: label/title/help/placeholder/description/submitLabel are i18n keys resolved via ui/i18n/*.json.
+const SchemaVersion = 2
 
 var routePattern = regexp.MustCompile(`^/ext/[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._/-]*$`)
 

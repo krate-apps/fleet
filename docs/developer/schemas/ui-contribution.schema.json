@@ -2,11 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fleet.local/docs/developer/schemas/ui-contribution.schema.json",
   "title": "Fleet declarative UI contributions",
+  "description": "Schema 2: title, label, help, placeholder, description, and submitLabel are i18n message keys resolved from ui/i18n/{locale}.json (en required; fr required for official packages).",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "extensionId"],
   "properties": {
-    "schema": { "const": 1 },
+    "schema": { "const": 2 },
     "extensionId": { "type": "string", "minLength": 1 },
     "columns": {
       "type": "array",
@@ -16,7 +17,11 @@
         "required": ["id", "label", "field"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "label": { "type": "string", "minLength": 1 },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key (e.g. columns.name.label)"
+          },
           "field": { "type": "string", "minLength": 1 },
           "width": { "type": "integer", "minimum": 40, "maximum": 800 }
         }
@@ -30,7 +35,11 @@
         "required": ["id", "label", "target"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "label": { "type": "string", "minLength": 1 },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key (e.g. actions.refresh.label)"
+          },
           "target": { "type": "string", "enum": ["torrent", "selection", "global"] },
           "confirm": { "type": "boolean" },
           "primary": { "type": "boolean" },
@@ -46,7 +55,11 @@
         "required": ["id", "title", "route"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1 },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key (e.g. pages.feeds.title)"
+          },
           "route": {
             "type": "string",
             "pattern": "^/ext/[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._/-]*$"
@@ -62,7 +75,11 @@
         "required": ["id", "title", "placement"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1 },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key (e.g. panels.rss-status.title)"
+          },
           "placement": {
             "type": "string",
             "enum": ["torrent-details", "sidebar", "settings"]
@@ -78,9 +95,21 @@
         "required": ["id", "title", "fields"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "title": { "type": "string", "minLength": 1 },
-          "description": { "type": "string", "minLength": 1 },
-          "submitLabel": { "type": "string", "minLength": 1 },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key (e.g. forms.add-feed.title)"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key"
+          },
+          "submitLabel": {
+            "type": "string",
+            "minLength": 1,
+            "description": "i18n key"
+          },
           "loadMethod": { "type": "string", "minLength": 1 },
           "submitMethod": { "type": "string", "minLength": 1 },
           "fields": {
@@ -92,14 +121,26 @@
               "required": ["name", "label", "kind"],
               "properties": {
                 "name": { "type": "string", "minLength": 1 },
-                "label": { "type": "string", "minLength": 1 },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "i18n key (e.g. forms.add-feed.fields.url.label)"
+                },
                 "kind": {
                   "type": "string",
                   "enum": ["text", "number", "boolean", "select", "url", "textarea"]
                 },
                 "required": { "type": "boolean" },
-                "help": { "type": "string", "minLength": 1 },
-                "placeholder": { "type": "string", "minLength": 1 },
+                "help": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "i18n key"
+                },
+                "placeholder": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "i18n key"
+                },
                 "step": {
                   "description": "HTML number input step. Use \"any\" or a positive number (e.g. 0.01) so decimals are allowed; integers remain valid.",
                   "oneOf": [
@@ -117,7 +158,11 @@
                     "required": ["value", "label"],
                     "properties": {
                       "value": { "type": "string" },
-                      "label": { "type": "string", "minLength": 1 }
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "i18n key"
+                      }
                     }
                   }
                 }

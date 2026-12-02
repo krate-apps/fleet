@@ -18,6 +18,7 @@ import ExtensionConfigBody from "@/components/ExtensionConfigBody.vue";
 import ToolbarIcon from "@/components/ToolbarIcon.vue";
 import { useExtensionUI } from "@/composables/useExtensionUI";
 import { useShellModals } from "@/composables/useShellModals";
+import { useToast } from "@/composables/useToast";
 import { hasOfficialFirstPartyView } from "@/extensions/officialViews";
 import type { ExtensionRecord } from "@/extensions/types";
 import { useI18n } from "@/i18n/useI18n";
@@ -27,8 +28,6 @@ import AutodownloadConfigureView from "@/views/AutodownloadConfigureView.vue";
 import TrafficConfigureView from "@/views/TrafficConfigureView.vue";
 import WebsearchConfigureView from "@/views/WebsearchConfigureView.vue";
 import LabelbridgeConfigureView from "@/views/LabelbridgeConfigureView.vue";
-import JdownloaderConfigureView from "@/views/JdownloaderConfigureView.vue";
-import PyloadConfigureView from "@/views/PyloadConfigureView.vue";
 
 defineEmits<{
   close: [];
@@ -37,10 +36,10 @@ defineEmits<{
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const toast = useToast();
 const { extensionsFilter } = useShellModals();
 const { extensions, loading, error, refresh, activate, deactivate } = useExtensionUI();
 const busyId = ref("");
-const notice = ref("");
 const reloadingWorkers = ref(false);
 const listFilter = ref(extensionsFilter.value || "");
 const buckets = ref<BucketRecord[]>([]);
@@ -151,11 +150,10 @@ const filteredAvailableCatalog = computed(() => {
 
 async function toggle(id: string, state: string) {
   busyId.value = id;
-  notice.value = "";
   try {
     if (state === "active") {
       await deactivate(id);
-      notice.value = `${t("extensions.deactivate")}: ${id}`;
+      toast.ok(`${t("extensions.deactivate")}: ${id}`);
     } else {
       const ext = extensions.value.find((e) => e.id === id);
       let acceptRisk = false;
@@ -169,10 +167,10 @@ async function toggle(id: string, state: string) {
         acceptRisk = true;
       }
       await activate(id, { acceptRisk });
-      notice.value = `${t("extensions.activate")}: ${id}`;
+      toast.ok(`${t("extensions.activate")}: ${id}`);
     }
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busyId.value = "";
   }
@@ -183,14 +181,13 @@ async function uninstall(ext: ExtensionRecord) {
   const ok = window.confirm(t("extensions.uninstallConfirm", { name: ext.name }));
   if (!ok) return;
   busyId.value = ext.id;
-  notice.value = "";
   try {
     await uninstallExtension(ext.id);
-    notice.value = `${t("extensions.uninstall")}: ${ext.name}`;
+    toast.ok(`${t("extensions.uninstall")}: ${ext.name}`);
     await refresh(true);
     await loadBuckets();
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busyId.value = "";
   }
@@ -202,7 +199,7 @@ async function loadBuckets() {
     buckets.value = (await fetchBuckets()).buckets ?? [];
     catalog.value = (await fetchBucketCatalog()).extensions ?? [];
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -211,14 +208,13 @@ async function loadBuckets() {
 async function submitBucket() {
   if (!bucketPath.value.trim()) return;
   bucketBusy.value = true;
-  notice.value = "";
   try {
     await addBucket(bucketPath.value.trim());
     bucketPath.value = "";
-    notice.value = t("extensions.addBucket");
+    toast.ok(t("extensions.addBucket"));
     await loadBuckets();
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -230,7 +226,7 @@ async function toggleBucket(b: BucketRecord) {
     await setBucketEnabled(b.id, !b.enabled);
     await loadBuckets();
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -238,14 +234,13 @@ async function toggleBucket(b: BucketRecord) {
 
 async function installCatalog(entry: CatalogEntry) {
   bucketBusy.value = true;
-  notice.value = "";
   try {
     await installFromBucket(entry.bucketId, entry.id);
-    notice.value = `${t("extensions.install")}: ${entry.name}`;
+    toast.ok(`${t("extensions.install")}: ${entry.name}`);
     await refresh(true);
     await loadBuckets();
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -260,7 +255,6 @@ async function updateExtension(row: {
   if (!row.catalogBucketId) return;
   const wasLive = row.ext.state === "active" || row.ext.state === "error";
   busyId.value = row.ext.id;
-  notice.value = "";
   try {
     await installFromBucket(row.catalogBucketId, row.ext.id);
     await refresh(true);
@@ -274,9 +268,9 @@ async function updateExtension(row: {
       await activate(row.ext.id, { acceptRisk });
     }
     const ver = row.catalogVersion ? ` → ${row.catalogVersion}` : "";
-    notice.value = `${t("extensions.update")}: ${row.ext.name}${ver}`;
+    toast.ok(`${t("extensions.update")}: ${row.ext.name}${ver}`);
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     busyId.value = "";
   }
@@ -285,15 +279,14 @@ async function updateExtension(row: {
 async function submitArchive() {
   if (!archivePath.value.trim() || !archiveSha.value.trim()) return;
   bucketBusy.value = true;
-  notice.value = "";
   try {
     await installFromArchive(archivePath.value.trim(), archiveSha.value.trim());
-    notice.value = t("extensions.installArchive");
+    toast.ok(t("extensions.installArchive"));
     archivePath.value = "";
     archiveSha.value = "";
     await refresh(true);
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -302,15 +295,14 @@ async function submitArchive() {
 async function submitURL() {
   if (!packageURL.value.trim() || !packageSha.value.trim()) return;
   bucketBusy.value = true;
-  notice.value = "";
   try {
     await installFromURL(packageURL.value.trim(), packageSha.value.trim());
-    notice.value = t("extensions.installUrl");
+    toast.ok(t("extensions.installUrl"));
     packageURL.value = "";
     packageSha.value = "";
     await refresh(true);
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     bucketBusy.value = false;
   }
@@ -347,7 +339,6 @@ async function refreshAll() {
 
 async function reloadWorkers() {
   reloadingWorkers.value = true;
-  notice.value = "";
   try {
     const res = await reloadExtensionWorkers();
     const failed = res.failed ?? {};
@@ -358,17 +349,17 @@ async function reloadWorkers() {
         .slice(0, 5)
         .map((id) => `${id}: ${failed[id]}`)
         .join("; ");
-      notice.value = t("extensions.reloadWorkersPartial", {
+      toast.warn(t("extensions.reloadWorkersPartial", {
         ok: count,
         fail: failIds.length,
         detail,
-      });
+      }));
     } else {
-      notice.value = t("extensions.reloadWorkersDone", { count });
+      toast.ok(t("extensions.reloadWorkersDone", { count }));
     }
     await refresh(true);
   } catch (e) {
-    notice.value = e instanceof Error ? e.message : String(e);
+    toast.error(e instanceof Error ? e.message : String(e));
   } finally {
     reloadingWorkers.value = false;
   }
@@ -418,12 +409,6 @@ defineExpose({
       <LabelbridgeConfigureView
         v-else-if="hasOfficialFirstPartyView(configuring.extensionId) && configuring.extensionId === 'org.fleet.labelbridge'"
       />
-      <JdownloaderConfigureView
-        v-else-if="hasOfficialFirstPartyView(configuring.extensionId) && configuring.extensionId === 'org.fleet.jdownloader'"
-      />
-      <PyloadConfigureView
-        v-else-if="hasOfficialFirstPartyView(configuring.extensionId) && configuring.extensionId === 'org.fleet.pyload'"
-      />
       <ExtensionConfigBody
         v-else
         :extension-id="configuring.extensionId"
@@ -448,13 +433,6 @@ defineExpose({
         data-kind="error"
       >
         {{ error }}
-      </div>
-      <div
-        v-else-if="notice"
-        class="fleet-banner"
-        data-kind="ok"
-      >
-        {{ notice }}
       </div>
 
       <section class="fleet-ext-section">

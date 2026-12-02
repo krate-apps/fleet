@@ -11,9 +11,11 @@ import VirtualTable from "@/components/VirtualTable.vue";
 import { useExtensionUI } from "@/composables/useExtensionUI";
 import { useResizableColumns } from "@/composables/useResizableColumns";
 import { useShellModals } from "@/composables/useShellModals";
+import { useToast } from "@/composables/useToast";
 import { useTorrentSync } from "@/composables/useTorrentSync";
 import { useUiDensity } from "@/composables/useUiDensity";
-import { DOWNLOAD_QUEUE_PROVIDERS } from "@/extensions/downloadQueues";
+import { familyOfGateway } from "@/extensions/downloadQueues";
+import { fetchGateways, type GatewayClient } from "@/api/client";
 import { useI18n } from "@/i18n/useI18n";
 import { dominantClient } from "@/lib/clientFamily";
 import {
@@ -163,15 +165,19 @@ onBeforeUnmount(() => {
 
 const route = useRoute();
 const { t } = useI18n();
+const toast = useToast();
 const { anyModalOpen } = useShellModals();
 const { density, rowHeightPx } = useUiDensity();
 const { torrents, engine, error: syncError, refresh } = useTorrentSync();
 const { active: activeExtensions, selectionActions } = useExtensionUI();
+const gatewayClients = ref<GatewayClient[]>([]);
 const downloadersConnected = computed(
   () =>
-    DOWNLOAD_QUEUE_PROVIDERS.filter((p) =>
-      activeExtensions.value.some((e) => e.id === p.extensionId),
-    ).length,
+    gatewayClients.value.filter((c) => {
+      if (!c.enabled) return false;
+      const f = familyOfGateway(c);
+      return f === "nzb" || f === "hoster";
+    }).length,
 );
 const clientLogosEnabled = computed(() =>
   activeExtensions.value.some((e) => e.id === "org.fleet.clientlogos"),
@@ -271,6 +277,23 @@ const showCreate = ref(false);
 const showMenu = ref(false);
 const nfoModal = ref<{ path: string; text: string; encoding: string } | null>(null);
 const notice = ref<string | null>(null);
+watch(notice, (value) => {
+  if (!value) return;
+  const lower = value.toLowerCase();
+  if (
+    lower.includes("fail") ||
+    lower.includes("error") ||
+    lower.includes("required") ||
+    lower.includes("provide") ||
+    lower.includes("choose") ||
+    lower.includes("select at least") ||
+    lower.includes("blocked")
+  ) {
+    toast.error(value);
+  } else {
+    toast.ok(value);
+  }
+});
 const localError = ref<string | null>(null);
 const busy = ref(false);
 const createPaths = ref("");
@@ -713,6 +736,13 @@ onMounted(() => {
   syncTableLayout();
   tableMq.addEventListener("change", onTableMqChange);
   phoneMq.addEventListener("change", onTableMqChange);
+  void fetchGateways()
+    .then((res) => {
+      gatewayClients.value = res.clients ?? [];
+    })
+    .catch(() => {
+      gatewayClients.value = [];
+    });
 });
 
 watch(
@@ -1497,13 +1527,6 @@ function torrentKey(t: Torrent) {
         data-kind="error"
       >
         {{ error }}
-      </div>
-      <div
-        v-else-if="notice"
-        class="fleet-banner"
-        data-kind="ok"
-      >
-        {{ notice }}
       </div>
       <div
         v-else

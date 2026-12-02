@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { extensionRPC } from "@/api/client";
-import { useI18n } from "@/i18n/useI18n";
+import { useExtensionI18n } from "@/composables/useExtensionI18n";
 
 const EXT = "org.fleet.labelbridge";
-const { t } = useI18n();
+const { tExt } = useExtensionI18n();
+const tx = (key: string, vars?: Record<string, string | number>) => tExt(EXT, key, vars);
 
 type PairStatus = {
   from: string;
@@ -79,7 +80,7 @@ async function saveSettings() {
       primaryClientId: primaryClientId.value,
       pairsText: pairsText.value,
     });
-    setNotice(t("labelsync.saved"));
+    setNotice(tx("vue.labelsync.saved"));
     await loadStatus();
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
@@ -101,7 +102,7 @@ async function scanNow() {
     if (r.status) status.value = r.status;
     else await loadStatus();
     setNotice(
-      t("labelsync.scanDone", {
+      tx("vue.labelsync.scanDone", {
         a: r.applied ?? 0,
         s: r.skipped ?? 0,
         e: r.errors ?? 0,
@@ -128,7 +129,7 @@ async function loadLog() {
         [e.time, e.hash, e.clientId, e.label, e.reason, e.skipped ? "yes" : "", e.error ?? ""].join("\t"),
       ),
     ].join("\n");
-    setNotice(t("labelsync.logLoaded", { n: entries.length }));
+    setNotice(tx("vue.labelsync.logLoaded", { n: entries.length }));
   } catch (e) {
     setNotice(e instanceof Error ? e.message : String(e), "error");
   } finally {
@@ -152,9 +153,9 @@ onMounted(async () => {
 <template>
   <div class="ls-cfg">
     <header class="ls-cfg__head">
-      <h2>{{ t("labelsync.title") }}</h2>
+      <h2>{{ tx("vue.labelsync.title") }}</h2>
       <p class="ls-cfg__hint">
-        {{ t("labelsync.hint") }}
+        {{ tx("vue.labelsync.hint") }}
       </p>
     </header>
 
@@ -167,9 +168,9 @@ onMounted(async () => {
     </p>
 
     <section class="ls-cfg__card">
-      <h3>{{ t("labelsync.settings") }}</h3>
+      <h3>{{ tx("vue.labelsync.settings") }}</h3>
       <label class="ls-cfg__row">
-        {{ t("labelsync.interval") }}
+        {{ tx("vue.labelsync.interval") }}
         <input
           v-model.number="intervalSec"
           class="fleet-control"
@@ -180,22 +181,22 @@ onMounted(async () => {
         >
       </label>
       <label class="ls-cfg__row">
-        {{ t("labelsync.direction") }}
+        {{ tx("vue.labelsync.direction") }}
         <select
           v-model="direction"
           class="fleet-control"
           :disabled="busy"
         >
           <option value="primaryToOthers">
-            {{ t("labelsync.dirPrimary") }}
+            {{ tx("vue.labelsync.dirPrimary") }}
           </option>
           <option value="bidirectional">
-            {{ t("labelsync.dirBi") }}
+            {{ tx("vue.labelsync.dirBi") }}
           </option>
         </select>
       </label>
       <label class="ls-cfg__row">
-        {{ t("labelsync.primary") }}
+        {{ tx("vue.labelsync.primary") }}
         <input
           v-model="primaryClientId"
           class="fleet-control"
@@ -204,7 +205,7 @@ onMounted(async () => {
         >
       </label>
       <label class="ls-cfg__row">
-        {{ t("labelsync.pairs") }}
+        {{ tx("vue.labelsync.pairs") }}
         <textarea
           v-model="pairsText"
           class="fleet-control"
@@ -213,7 +214,7 @@ onMounted(async () => {
         />
       </label>
       <p class="ls-cfg__hint">
-        {{ t("labelsync.pairsHelp") }}
+        {{ tx("vue.labelsync.pairsHelp") }}
       </p>
       <div class="ls-cfg__actions">
         <button
@@ -222,7 +223,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="saveSettings"
         >
-          {{ t("labelsync.save") }}
+          {{ tx("vue.labelsync.save") }}
         </button>
         <button
           type="button"
@@ -230,7 +231,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="scanNow"
         >
-          {{ t("labelsync.scan") }}
+          {{ tx("vue.labelsync.scan") }}
         </button>
         <button
           type="button"
@@ -238,7 +239,7 @@ onMounted(async () => {
           :disabled="busy"
           @click="loadStatus"
         >
-          {{ t("labelsync.refreshStatus") }}
+          {{ tx("vue.labelsync.refreshStatus") }}
         </button>
         <button
           type="button"
@@ -246,19 +247,19 @@ onMounted(async () => {
           :disabled="busy"
           @click="loadLog"
         >
-          {{ t("labelsync.showLog") }}
+          {{ tx("vue.labelsync.showLog") }}
         </button>
       </div>
     </section>
 
     <section class="ls-cfg__card">
-      <h3>{{ t("labelsync.status") }}</h3>
+      <h3>{{ tx("vue.labelsync.status") }}</h3>
       <p class="ls-cfg__meta">
-        <span v-if="status.lastScanAt">{{ t("labelsync.lastScan") }}: {{ status.lastScanAt }}</span>
+        <span v-if="status.lastScanAt">{{ tx("vue.labelsync.lastScan") }}: {{ status.lastScanAt }}</span>
         <span v-if="status.direction"> · {{ status.direction }}</span>
         <span v-if="status.primaryClientId"> · primary {{ status.primaryClientId }}</span>
         <span>
-          · {{ t("labelsync.counters", { a: status.applied ?? 0, s: status.skipped ?? 0, e: status.errors ?? 0 }) }}
+          · {{ tx("vue.labelsync.counters", { a: status.applied ?? 0, s: status.skipped ?? 0, e: status.errors ?? 0 }) }}
         </span>
       </p>
       <p
@@ -271,20 +272,20 @@ onMounted(async () => {
         <table class="ls-cfg__table">
           <thead>
             <tr>
-              <th>{{ t("labelsync.colPair") }}</th>
-              <th>{{ t("labelsync.colKinds") }}</th>
-              <th>{{ t("labelsync.colSync") }}</th>
-              <th>{{ t("labelsync.colApplied") }}</th>
-              <th>{{ t("labelsync.colSkipped") }}</th>
-              <th>{{ t("labelsync.colErrors") }}</th>
-              <th>{{ t("labelsync.colConflicts") }}</th>
-              <th>{{ t("labelsync.colError") }}</th>
+              <th>{{ tx("vue.labelsync.colPair") }}</th>
+              <th>{{ tx("vue.labelsync.colKinds") }}</th>
+              <th>{{ tx("vue.labelsync.colSync") }}</th>
+              <th>{{ tx("vue.labelsync.colApplied") }}</th>
+              <th>{{ tx("vue.labelsync.colSkipped") }}</th>
+              <th>{{ tx("vue.labelsync.colErrors") }}</th>
+              <th>{{ tx("vue.labelsync.colConflicts") }}</th>
+              <th>{{ tx("vue.labelsync.colError") }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="!(status.pairs && status.pairs.length)">
               <td colspan="8">
-                {{ t("labelsync.noPairs") }}
+                {{ tx("vue.labelsync.noPairs") }}
               </td>
             </tr>
             <tr
@@ -316,7 +317,7 @@ onMounted(async () => {
         v-if="status.recentConflicts?.length"
         class="ls-cfg__sub"
       >
-        <h4>{{ t("labelsync.conflicts") }}</h4>
+        <h4>{{ tx("vue.labelsync.conflicts") }}</h4>
         <ul>
           <li
             v-for="(c, i) in status.recentConflicts"
@@ -330,7 +331,7 @@ onMounted(async () => {
         v-if="status.recentErrors?.length"
         class="ls-cfg__sub"
       >
-        <h4>{{ t("labelsync.errors") }}</h4>
+        <h4>{{ tx("vue.labelsync.errors") }}</h4>
         <ul>
           <li
             v-for="(c, i) in status.recentErrors"
@@ -346,7 +347,7 @@ onMounted(async () => {
       v-if="logLines"
       class="ls-cfg__card"
     >
-      <h3>{{ t("labelsync.log") }}</h3>
+      <h3>{{ tx("vue.labelsync.log") }}</h3>
       <pre class="ls-cfg__log">{{ logLines }}</pre>
     </section>
   </div>

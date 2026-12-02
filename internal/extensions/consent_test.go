@@ -46,10 +46,17 @@ frontend:
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(pkg, "ui", "extension.json"), []byte(`{
-  "schema": 1,
+  "schema": 2,
   "extensionId": "org.example.third",
-  "pages": [{"id": "home", "title": "Home", "route": "/ext/org.example.third/home"}]
+  "pages": [{"id": "home", "title": "pages.home.title", "route": "/ext/org.example.third/home"}]
 }`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	i18nDir := filepath.Join(pkg, "ui", "i18n")
+	if err := os.MkdirAll(i18nDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i18nDir, "en.json"), []byte(`{"pages.home.title":"Home"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
