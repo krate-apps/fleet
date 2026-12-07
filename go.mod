@@ -3,13 +3,13 @@ module github.com/krate-apps/fleet
 go 1.26.0
 
 require (
-	github.com/coder/websocket v1.8.15
-	github.com/gdm85/go-libdeluge v0.5.6
+	github.com/coder/websocket v1.8.16
+	github.com/gdm85/go-libdeluge v0.6.0
 	github.com/oschwald/maxminddb-golang v1.13.1
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
