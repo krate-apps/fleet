@@ -32,6 +32,11 @@ updates:
     commit-message:
       prefix: "deps"
       include: "scope"
+    # typescript-eslint 8.x still needs the TypeScript 6 API (<6.1.0).
+    # Keep majors ignored until a release supports TypeScript 7.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       web-dependencies:
         patterns:
